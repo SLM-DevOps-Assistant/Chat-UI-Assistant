@@ -1,0 +1,237 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAgents } from "@/hooks/useAgents";
+import { useConversations } from "@/hooks/useConversations";
+import { ApiError, sendChat } from "@/lib/api";
+import type { ChatMessage } from "@/lib/types";
+import { createId, deriveTitle } from "@/lib/utils";
+import { ChevronDownIcon, MenuIcon, PlusIcon } from "@/components/icons";
+import { Composer } from "./Composer";
+import { EmptyState } from "./EmptyState";
+import { MessageItem, ThinkingIndicator } from "./MessageItem";
+import { Sidebar } from "./Sidebar";
+import styles from "./ChatShell.module.css";
+
+export function ChatShell() {
+  const {
+    conversations,
+    active,
+    activeId,
+    setActiveId,
+    createConversation,
+    updateConversation,
+    deleteConversation,
+  } = useConversations();
+  const { agents, status: gatewayStatus } = useAgents();
+
+  const [draft, setDraft] = useState("");
+  const [targetAgent, setTargetAgent] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
+    const el = scrollerRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior });
+  }, []);
+
+  useEffect(() => {
+    scrollToBottom("smooth");
+  }, [active?.messages.length, busy, scrollToBottom]);
+
+  function handleScroll() {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distance > 140);
+  }
+
+  const submitPrompt = useCallback(
+    async (rawPrompt: string, existingThreadId?: string) => {
+      const prompt = rawPrompt.trim();
+      if (!prompt || busy) return;
+
+      const threadId = existingThreadId ?? activeId ?? createConversation();
+      const userMessage: ChatMessage = {
+        id: createId(),
+        role: "user",
+        content: prompt,
+        createdAt: Date.now(),
+      };
+
+      updateConversation(threadId, (conv) => ({
+        ...conv,
+        title: conv.messages.length === 0 ? deriveTitle(prompt) : conv.title,
+        messages: [...conv.messages, userMessage],
+      }));
+
+      setDraft("");
+      setBusy(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      try {
+        const res = await sendChat(
+          {
+            thread_id: threadId,
+            prompt,
+            target_agent: targetAgent || null,
+          },
+          controller.signal,
+        );
+
+        const assistantMessage: ChatMessage = {
+          id: createId(),
+          role: "assistant",
+          content: res.response,
+          createdAt: Date.now(),
+          agent: res.selected_agent,
+          routingReason: res.routing_reason,
+          toolCalls: res.tool_calls_made,
+        };
+
+        updateConversation(threadId, (conv) => ({
+          ...conv,
+          messages: [...conv.messages, assistantMessage],
+        }));
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        const detail =
+          err instanceof ApiError
+            ? err.message
+            : "Unexpected network error while contacting the gateway.";
+
+        const errorMessage: ChatMessage = {
+          id: createId(),
+          role: "assistant",
+          content: detail,
+          createdAt: Date.now(),
+          agent: "fallback",
+          status: "error",
+        };
+
+        updateConversation(threadId, (conv) => ({
+          ...conv,
+          messages: [...conv.messages, errorMessage],
+        }));
+      } finally {
+        abortRef.current = null;
+        setBusy(false);
+      }
+    },
+    [activeId, busy, createConversation, targetAgent, updateConversation],
+  );
+
+  function handleStop() {
+    abortRef.current?.abort();
+  }
+
+  function handleNewChat() {
+    if (busy) handleStop();
+    setActiveId(null);
+    setDraft("");
+  }
+
+  function handleRetry(failedAssistantId: string) {
+    if (!active || busy) return;
+    const idx = active.messages.findIndex((m) => m.id === failedAssistantId);
+    if (idx <= 0) return;
+    const priorUser = [...active.messages.slice(0, idx)].reverse().find((m) => m.role === "user");
+    if (!priorUser) return;
+
+    // Remove the failed assistant message and the prior user turn so submitPrompt re-runs cleanly
+    updateConversation(active.id, (conv) => ({
+      ...conv,
+      messages: conv.messages.filter(
+        (m) => m.id !== failedAssistantId && m.id !== priorUser.id,
+      ),
+    }));
+    void submitPrompt(priorUser.content, active.id);
+  }
+
+  const messages = active?.messages ?? [];
+
+  return (
+    <div className={styles.layout}>
+      <Sidebar
+        conversations={conversations}
+        activeId={activeId}
+        gatewayStatus={gatewayStatus}
+        agentCount={agents.length}
+        open={sidebarOpen}
+        onSelect={setActiveId}
+        onNewChat={handleNewChat}
+        onDelete={deleteConversation}
+        onCloseMobile={() => setSidebarOpen(false)}
+      />
+
+      <div className={styles.main}>
+        <header className={styles.topbar}>
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open sidebar"
+          >
+            <MenuIcon width={18} height={18} />
+          </button>
+          <span className={styles.topbarTitle}>{active?.title ?? "DevOps Studio"}</span>
+          <button
+            type="button"
+            className={styles.iconButton}
+            onClick={handleNewChat}
+            aria-label="New review"
+          >
+            <PlusIcon width={18} height={18} />
+          </button>
+        </header>
+
+        <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
+          {messages.length === 0 ? (
+            <EmptyState agents={agents} onPickPrompt={(p) => void submitPrompt(p)} />
+          ) : (
+            <div className={styles.thread}>
+              {messages.map((msg) => (
+                <MessageItem
+                  key={msg.id}
+                  message={msg}
+                  onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
+                />
+              ))}
+              {busy && <ThinkingIndicator />}
+            </div>
+          )}
+        </div>
+
+        {showScrollBottom && messages.length > 0 && (
+          <button
+            type="button"
+            className={styles.scrollButton}
+            onClick={() => scrollToBottom("smooth")}
+            aria-label="Scroll to latest message"
+          >
+            <ChevronDownIcon width={16} height={16} />
+          </button>
+        )}
+
+        <Composer
+          value={draft}
+          agents={agents}
+          targetAgent={targetAgent}
+          busy={busy}
+          onChange={setDraft}
+          onTargetAgentChange={setTargetAgent}
+          onSubmit={() => void submitPrompt(draft)}
+          onStop={handleStop}
+        />
+      </div>
+    </div>
+  );
+}

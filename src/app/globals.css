@@ -1,0 +1,237 @@
+:root {
+  /* Warm paper neutrals + deep pine accent */
+  --bg: #f6f4ef;
+  --surface: #fffefb;
+  --sidebar: #eeebe3;
+  --sidebar-hover: #e4e0d5;
+  --border: #e2ddd1;
+  --border-strong: #cdc6b6;
+  --ink: #1d1c1a;
+  --ink-soft: #3e3b35;
+  --muted: #77715f;
+  --accent: #1f5c4a;
+  --accent-hover: #174a3b;
+  --accent-soft: #e1ebe5;
+  --accent-contrast: #ffffff;
+  --user-bubble: #e8e4d9;
+  --inline-code-bg: #efece4;
+  --danger: #a3392b;
+  --danger-soft: #f7e6e2;
+  --success: #2f8559;
+  --warning: #b8892e;
+  --code-bg: #1e2321;
+  --code-bar: #262c29;
+  --code-border: #2e3532;
+  --code-ink: #e4e7e1;
+  --code-muted: #95a097;
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow-composer: 0 1px 2px rgb(29 28 26 / 0.04), 0 10px 28px rgb(29 28 26 / 0.07);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+  --font-serif: "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151716;
+    --surface: #1b1e1c;
+    --sidebar: #111312;
+    --sidebar-hover: #1f2321;
+    --border: #2a2f2c;
+    --border-strong: #3a403c;
+    --ink: #e9e7e1;
+    --ink-soft: #c9c6bd;
+    --muted: #8f8b80;
+    --accent: #5aa78b;
+    --accent-hover: #6cb89c;
+    --accent-soft: #1d2e27;
+    --accent-contrast: #0f1a15;
+    --user-bubble: #242826;
+    --inline-code-bg: #232725;
+    --danger: #e0776a;
+    --danger-soft: #2c1c19;
+    --code-bg: #0f1211;
+    --code-bar: #161a18;
+    --code-border: #262b28;
+    --shadow-composer: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.35);
+    color-scheme: dark;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* ---------- Rendered agent Markdown ---------- */
+
+.markdown {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.markdown > :first-child {
+  margin-top: 0;
+}
+
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.3;
+  margin: 1.7em 0 0.6em;
+}
+
+.markdown h1 {
+  font-size: 1.45em;
+}
+
+.markdown h2 {
+  font-size: 1.2em;
+  padding-bottom: 0.35em;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown h3 {
+  font-size: 1.05em;
+}
+
+.markdown h4 {
+  font-size: 1em;
+  color: var(--ink-soft);
+}
+
+.markdown p {
+  margin: 0.75em 0;
+}
+
+.markdown ul,
+.markdown ol {
+  margin: 0.75em 0;
+  padding-left: 1.4em;
+}
+
+.markdown li {
+  margin: 0.3em 0;
+}
+
+.markdown li::marker {
+  color: var(--muted);
+}
+
+.markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+
+.markdown strong {
+  font-weight: 650;
+}
+
+.markdown :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--inline-code-bg);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.1em 0.35em;
+}
+
+.markdown pre code.hljs {
+  background: transparent;
+  padding: 0;
+}
+
+.markdown blockquote {
+  margin: 1em 0;
+  padding: 0.1em 1em;
+  border-left: 3px solid var(--border-strong);
+  color: var(--ink-soft);
+}
+
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.8em 0;
+}
+
+.markdown .table-wrap {
+  margin: 1em 0;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.markdown th,
+.markdown td {
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+}
+
+.markdown th {
+  background: var(--sidebar);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.markdown tr:last-child td {
+  border-bottom: 0;
+}

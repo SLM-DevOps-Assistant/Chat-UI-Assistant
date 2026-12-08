@@ -1,0 +1,30 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.button:hover {
+  background: var(--sidebar-hover);
+  color: var(--ink);
+}
+
+.dark {
+  color: var(--code-muted);
+}
+
+.dark:hover {
+  background: rgb(255 255 255 / 0.07);
+  color: var(--code-ink);
+}
