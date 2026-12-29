@@ -94,6 +94,7 @@ export interface CommitChangesRequest {
   create_new_branch: boolean;
   open_pr: boolean;
   commit_message: string;
+  allow_workflows?: boolean;
   pr_title?: string;
   pr_body?: string;
 }

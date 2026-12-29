@@ -34,6 +34,7 @@ export function humanizeAgent(name?: string): string {
       if (!trimmed) return "";
       if (trimmed === "fallback") return "Gateway";
       if (trimmed === "test_debug_agent") return "Test & Debug Agent";
+      if (trimmed === "devops_agent") return "DevOps Agent";
       return trimmed
         .split(/[_-]/)
         .filter(Boolean)

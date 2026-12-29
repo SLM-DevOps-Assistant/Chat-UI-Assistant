@@ -37,11 +37,19 @@ export function DocumentPreview({
     () => artifact.language === "markdown" || /\.(md|mdx)$/i.test(artifact.filename),
     [artifact.filename, artifact.language],
   );
+  const isWorkflow = useMemo(
+    () => artifact.filename.toLowerCase().startsWith(".github/workflows/"),
+    [artifact.filename],
+  );
 
   const defaultBranch = useMemo(() => {
     if (artifact.branch && artifact.branch !== "main") return artifact.branch;
-    return isMarkdown ? "docs/update-readme" : "test/add-tests-and-fixes";
-  }, [artifact.branch, isMarkdown]);
+    if (isMarkdown) return "docs/update-readme";
+    if (isWorkflow || /dockerfile|compose|k8s\//i.test(artifact.filename)) {
+      return "devops/add-docker-and-ci";
+    }
+    return "test/add-tests-and-fixes";
+  }, [artifact.branch, artifact.filename, isMarkdown, isWorkflow]);
 
   const [view, setView] = useState<"preview" | "code">(isMarkdown ? "preview" : "code");
   const [commitOpen, setCommitOpen] = useState(false);
@@ -108,6 +116,7 @@ export function DocumentPreview({
           base_branch: "main",
           create_new_branch: targetBranch !== "main",
           open_pr: createPr && targetBranch !== "main",
+          allow_workflows: isWorkflow,
           commit_message: msg,
         });
         onArtifactCommitted?.({

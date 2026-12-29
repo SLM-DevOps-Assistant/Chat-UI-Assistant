@@ -38,10 +38,23 @@ export function MessageItem({
     const repo = uncommitted[0].repo!;
     const sameRepo = uncommitted.filter((a) => a.owner === owner && a.repo === repo);
     if (sameRepo.length < 2) return null;
+    const hasWorkflows = sameRepo.some((a) =>
+      a.filename.toLowerCase().startsWith(".github/workflows/"),
+    );
+    const isDevopsBatch =
+      hasWorkflows ||
+      sameRepo.every((a) =>
+        /(^|\/)(dockerfile|compose|docker-compose|\.dockerignore|\.env\.example|nginx)|^(k8s|deploy|infra)\//i.test(
+          a.filename,
+        ),
+      );
     const suggestedBranch =
       sameRepo.find((a) => a.branch && a.branch !== "main")?.branch ||
-      "test/add-tests-and-fixes";
-    return { owner, repo, files: sameRepo, suggestedBranch };
+      (isDevopsBatch ? "devops/add-docker-and-ci" : "test/add-tests-and-fixes");
+    const defaultMessage = isDevopsBatch
+      ? "add validated devops and ci-cd configs"
+      : "add verified tests and bug fixes";
+    return { owner, repo, files: sameRepo, suggestedBranch, defaultMessage, hasWorkflows };
   }, [message.artifacts]);
 
   const [batchOpen, setBatchOpen] = useState(false);
@@ -78,7 +91,8 @@ export function MessageItem({
         base_branch: "main",
         create_new_branch: targetBranch !== "main",
         open_pr: batchCreatePr && targetBranch !== "main",
-        commit_message: batchMessage.trim() || "add verified tests and bug fixes",
+        allow_workflows: batchGroup.hasWorkflows,
+        commit_message: batchMessage.trim() || batchGroup.defaultMessage,
       });
 
       const updated = batchGroup.files.map((art) => ({
@@ -165,6 +179,7 @@ export function MessageItem({
                         type="button"
                         onClick={() => {
                           setBatchBranch(batchGroup.suggestedBranch);
+                          setBatchMessage(batchGroup.defaultMessage);
                           setBatchOpen(true);
                         }}
                         className={styles.authActionBtn}
