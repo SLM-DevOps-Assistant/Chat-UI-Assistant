@@ -79,6 +79,36 @@ export interface CommitDocResponse {
   message: string;
 }
 
+export interface CommitFileItem {
+  path: string;
+  content: string;
+}
+
+export interface CommitChangesRequest {
+  user_id: string;
+  owner: string;
+  repo: string;
+  files: CommitFileItem[];
+  branch: string;
+  base_branch: string;
+  create_new_branch: boolean;
+  open_pr: boolean;
+  commit_message: string;
+  pr_title?: string;
+  pr_body?: string;
+}
+
+export interface CommitChangesResponse {
+  committed: boolean;
+  owner: string;
+  repo: string;
+  branch: string;
+  files_committed: string[];
+  commit_url?: string | null;
+  pr_url?: string | null;
+  message: string;
+}
+
 export interface GitHubAuthStatus {
   oauth_configured: boolean;
   connected: boolean;

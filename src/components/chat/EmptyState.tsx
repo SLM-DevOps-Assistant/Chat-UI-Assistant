@@ -6,6 +6,10 @@ import styles from "./EmptyState.module.css";
 
 const STARTER_PROMPTS = [
   {
+    label: "Debug failing tests & improve coverage",
+    prompt: "Run the tests in https://github.com/JunaidUthman/slm-code-analyst-test-repo, debug why they fail, propose a verified fix, and add unit tests to improve coverage",
+  },
+  {
     label: "Review PR: code + outdated docs",
     prompt: "Review PR #1 on https://github.com/JunaidUthman/slm-code-analyst-test-repo for bugs, security issues, and flag any outdated docs",
   },
@@ -29,10 +33,11 @@ export function EmptyState({ agents, onPickPrompt }: EmptyStateProps) {
     <div className={styles.wrap}>
       <div className={styles.hero}>
         <p className={styles.eyebrow}>LangGraph Multi-Agent Gateway</p>
-        <h1 className={styles.title}>Inspect repositories with specialist agents.</h1>
+        <h1 className={styles.title}>Inspect, test, and document repositories.</h1>
         <p className={styles.subtitle}>
-          Share any public or OAuth-connected private GitHub repository URL. The analyst runs
-          multi-language static analysis, executes tests, and diagnoses GitHub Actions CI runs.
+          Share any public or OAuth-connected private GitHub repository URL. Specialist agents run
+          static analysis, debug failing tests with sandbox verification, diagnose CI runs, and
+          stage docs or fixes for one-click PR commits.
         </p>
 
         {agents.length > 0 && (

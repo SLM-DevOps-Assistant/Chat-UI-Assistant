@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ApiError, commitDocument } from "@/lib/api";
+import { ApiError, commitChanges, commitDocument } from "@/lib/api";
 import type { DocumentArtifact } from "@/lib/types";
 import { cx } from "@/lib/utils";
 import { CopyButton } from "@/components/CopyButton";
@@ -33,12 +33,24 @@ export function DocumentPreview({
   onConnectGitHub,
   onArtifactCommitted,
 }: DocumentPreviewProps) {
-  const [view, setView] = useState<"preview" | "code">("preview");
-  const [commitOpen, setCommitOpen] = useState(false);
-  const [branch, setBranch] = useState(
-    artifact.branch && artifact.branch !== "main" ? artifact.branch : "docs/update-readme",
+  const isMarkdown = useMemo(
+    () => artifact.language === "markdown" || /\.(md|mdx)$/i.test(artifact.filename),
+    [artifact.filename, artifact.language],
   );
-  const [commitMessage, setCommitMessage] = useState(`update ${artifact.filename} documentation`);
+
+  const defaultBranch = useMemo(() => {
+    if (artifact.branch && artifact.branch !== "main") return artifact.branch;
+    return isMarkdown ? "docs/update-readme" : "test/add-tests-and-fixes";
+  }, [artifact.branch, isMarkdown]);
+
+  const [view, setView] = useState<"preview" | "code">(isMarkdown ? "preview" : "code");
+  const [commitOpen, setCommitOpen] = useState(false);
+  const [branch, setBranch] = useState(defaultBranch);
+  const [commitMessage, setCommitMessage] = useState(
+    isMarkdown
+      ? `update ${artifact.filename} documentation`
+      : `update ${artifact.filename} with verified changes`,
+  );
   const [createPr, setCreatePr] = useState(true);
   const [committing, setCommitting] = useState(false);
   const [commitError, setCommitError] = useState<string | null>(null);
@@ -47,11 +59,12 @@ export function DocumentPreview({
   const hasRepo = Boolean(artifact.owner && artifact.repo);
 
   function handleDownload() {
-    const blob = new Blob([artifact.content], { type: "text/markdown;charset=utf-8" });
+    const mime = isMarkdown ? "text/markdown;charset=utf-8" : "text/plain;charset=utf-8";
+    const blob = new Blob([artifact.content], { type: mime });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = artifact.filename.split("/").pop() || "README.md";
+    link.download = artifact.filename.split("/").pop() || "artifact.txt";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -62,33 +75,54 @@ export function DocumentPreview({
     setCommitError(null);
 
     try {
-      const targetBranch = branch.trim() || "docs/update-readme";
-      const res = await commitDocument({
-        user_id: userId,
-        owner: artifact.owner,
-        repo: artifact.repo,
-        path: artifact.filename,
-        content: artifact.content,
-        branch: targetBranch,
-        base_branch: "main",
-        create_new_branch: targetBranch !== "main",
-        open_pr: createPr && targetBranch !== "main",
-        commit_message: commitMessage.trim() || `update ${artifact.filename}`,
-      });
+      const targetBranch = branch.trim() || defaultBranch;
+      const msg = commitMessage.trim() || `update ${artifact.filename}`;
 
-      onArtifactCommitted?.({
-        ...artifact,
-        branch: res.branch,
-        committed: true,
-        commit_url: res.commit_url,
-        pr_url: res.pr_url,
-      });
+      if (isMarkdown) {
+        const res = await commitDocument({
+          user_id: userId,
+          owner: artifact.owner,
+          repo: artifact.repo,
+          path: artifact.filename,
+          content: artifact.content,
+          branch: targetBranch,
+          base_branch: "main",
+          create_new_branch: targetBranch !== "main",
+          open_pr: createPr && targetBranch !== "main",
+          commit_message: msg,
+        });
+        onArtifactCommitted?.({
+          ...artifact,
+          branch: res.branch,
+          committed: true,
+          commit_url: res.commit_url,
+          pr_url: res.pr_url,
+        });
+      } else {
+        const res = await commitChanges({
+          user_id: userId,
+          owner: artifact.owner,
+          repo: artifact.repo,
+          files: [{ path: artifact.filename, content: artifact.content }],
+          branch: targetBranch,
+          base_branch: "main",
+          create_new_branch: targetBranch !== "main",
+          open_pr: createPr && targetBranch !== "main",
+          commit_message: msg,
+        });
+        onArtifactCommitted?.({
+          ...artifact,
+          branch: res.branch,
+          committed: true,
+          commit_url: res.commit_url,
+          pr_url: res.pr_url,
+        });
+      }
+
       setCommitOpen(false);
     } catch (err) {
       setCommitError(
-        err instanceof ApiError
-          ? err.message
-          : "Failed to commit documentation file to GitHub.",
+        err instanceof ApiError ? err.message : "Failed to commit file to GitHub.",
       );
     } finally {
       setCommitting(false);
@@ -100,13 +134,20 @@ export function DocumentPreview({
       <header className={styles.header}>
         <div className={styles.fileMeta}>
           <span className={styles.fileIcon}>
-            <FileTextIcon width={15} height={15} />
+            {isMarkdown ? (
+              <FileTextIcon width={15} height={15} />
+            ) : (
+              <CodeIcon width={15} height={15} />
+            )}
           </span>
           <span className={styles.filename}>{artifact.filename}</span>
           {hasRepo && (
             <span className={styles.repoTag}>
               {artifact.owner}/{artifact.repo}
             </span>
+          )}
+          {!isMarkdown && artifact.language && (
+            <span className={styles.langPill}>{artifact.language}</span>
           )}
           <span className={cx(styles.statusPill, artifact.committed && styles.committedPill)}>
             {artifact.committed ? (
@@ -115,34 +156,38 @@ export function DocumentPreview({
                 <span>Committed</span>
               </>
             ) : (
-              <span>Draft</span>
+              <span>{isMarkdown ? "Draft" : "Verified"}</span>
             )}
           </span>
         </div>
 
         <div className={styles.controls}>
-          <div className={styles.segmented} role="tablist" aria-label="View mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "preview"}
-              className={cx(styles.segBtn, view === "preview" && styles.segActive)}
-              onClick={() => setView("preview")}
-            >
-              <EyeIcon width={13} height={13} />
-              <span>Preview</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={view === "code"}
-              className={cx(styles.segBtn, view === "code" && styles.segActive)}
-              onClick={() => setView("code")}
-            >
-              <CodeIcon width={13} height={13} />
-              <span>Code</span>
-            </button>
-          </div>
+          {isMarkdown ? (
+            <div className={styles.segmented} role="tablist" aria-label="View mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "preview"}
+                className={cx(styles.segBtn, view === "preview" && styles.segActive)}
+                onClick={() => setView("preview")}
+              >
+                <EyeIcon width={13} height={13} />
+                <span>Preview</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "code"}
+                className={cx(styles.segBtn, view === "code" && styles.segActive)}
+                onClick={() => setView("code")}
+              >
+                <CodeIcon width={13} height={13} />
+                <span>Code</span>
+              </button>
+            </div>
+          ) : (
+            <span className={styles.lineCount}>{codeLines.length} lines</span>
+          )}
 
           <CopyButton text={artifact.content} label="Copy" />
 
@@ -159,7 +204,7 @@ export function DocumentPreview({
       </header>
 
       <div className={styles.viewport}>
-        {view === "preview" ? (
+        {isMarkdown && view === "preview" ? (
           <div className={styles.previewPane}>
             <Markdown content={artifact.content} />
           </div>
@@ -217,7 +262,7 @@ export function DocumentPreview({
           ) : !commitOpen ? (
             <div className={styles.draftBar}>
               <span className={styles.draftHint}>
-                Not committed yet — review above or push directly to GitHub.
+                Not committed yet — review above or push this file to GitHub.
               </span>
               <button
                 type="button"
@@ -225,7 +270,7 @@ export function DocumentPreview({
                 className={styles.primaryBtn}
               >
                 <GitBranchIcon width={14} height={14} />
-                <span>Commit to GitHub</span>
+                <span>Commit File</span>
               </button>
             </div>
           ) : (
@@ -238,7 +283,7 @@ export function DocumentPreview({
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
                     className={styles.input}
-                    placeholder="docs/update-readme"
+                    placeholder={defaultBranch}
                   />
                 </label>
                 <label className={styles.field}>
@@ -248,7 +293,7 @@ export function DocumentPreview({
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
                     className={styles.input}
-                    placeholder="update README documentation"
+                    placeholder={`update ${artifact.filename}`}
                   />
                 </label>
               </div>

@@ -1,6 +1,8 @@
 import type {
   AgentCatalogResponse,
   AgentInfo,
+  CommitChangesRequest,
+  CommitChangesResponse,
   CommitDocRequest,
   CommitDocResponse,
   GitHubAuthStatus,
@@ -82,4 +84,15 @@ export async function commitDocument(request: CommitDocRequest): Promise<CommitD
     body: JSON.stringify(request),
   });
   return parseResponse<CommitDocResponse>(res);
+}
+
+export async function commitChanges(
+  request: CommitChangesRequest,
+): Promise<CommitChangesResponse> {
+  const res = await fetch("/api/changes/commit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<CommitChangesResponse>(res);
 }

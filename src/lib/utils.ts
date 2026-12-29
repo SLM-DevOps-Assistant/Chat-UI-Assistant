@@ -33,6 +33,7 @@ export function humanizeAgent(name?: string): string {
       const trimmed = segment.trim();
       if (!trimmed) return "";
       if (trimmed === "fallback") return "Gateway";
+      if (trimmed === "test_debug_agent") return "Test & Debug Agent";
       return trimmed
         .split(/[_-]/)
         .filter(Boolean)

@@ -183,6 +183,21 @@ export function ChatShell() {
     }));
   }
 
+  function handleArtifactsCommitted(messageId: string, updatedList: DocumentArtifact[]) {
+    if (!active) return;
+    const byId = new Map(updatedList.map((a) => [a.id, a]));
+    updateConversation(active.id, (conv) => ({
+      ...conv,
+      messages: conv.messages.map((m) => {
+        if (m.id !== messageId || !m.artifacts) return m;
+        return {
+          ...m,
+          artifacts: m.artifacts.map((art) => byId.get(art.id) ?? art),
+        };
+      }),
+    }));
+  }
+
   const messages = active?.messages ?? [];
 
   return (
@@ -246,6 +261,7 @@ export function ChatShell() {
                   onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
                   onConnectGitHub={connectGitHub}
                   onArtifactCommitted={(art) => handleArtifactCommitted(msg.id, art)}
+                  onArtifactsCommitted={(arts) => handleArtifactsCommitted(msg.id, arts)}
                 />
               ))}
               {busy && <ThinkingIndicator />}

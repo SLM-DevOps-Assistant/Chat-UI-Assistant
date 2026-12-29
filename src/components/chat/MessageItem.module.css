@@ -64,6 +64,122 @@
   gap: 12px;
 }
 
+.batchBar {
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.batchSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.batchInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.batchTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.batchTitle code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.batchChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.batchChip {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--ink-soft);
+}
+
+.batchForm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.batchFormGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.batchField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.batchFieldLabel {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.batchInput {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.batchCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.batchError {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--danger);
+}
+
+.batchActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.batchCancelBtn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
 .actions {
   display: flex;
   align-items: center;

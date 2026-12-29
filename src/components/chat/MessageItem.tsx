@@ -1,9 +1,11 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import { ApiError, commitChanges } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { humanizeAgent } from "@/lib/utils";
 import { CopyButton } from "@/components/CopyButton";
-import { GitHubIcon, RetryIcon } from "@/components/icons";
+import { GitBranchIcon, GitHubIcon, RetryIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown/Markdown";
 import { DocumentPreview } from "./DocumentPreview";
 import styles from "./MessageItem.module.css";
@@ -15,6 +17,7 @@ interface MessageItemProps {
   onRetry?: () => void;
   onConnectGitHub?: () => void;
   onArtifactCommitted?: (artifact: DocumentArtifact) => void;
+  onArtifactsCommitted?: (artifacts: DocumentArtifact[]) => void;
 }
 
 export function MessageItem({
@@ -24,7 +27,32 @@ export function MessageItem({
   onRetry,
   onConnectGitHub,
   onArtifactCommitted,
+  onArtifactsCommitted,
 }: MessageItemProps) {
+  // Detect a multi-file batch targeting the same repository (e.g., source fix + regression tests)
+  const batchGroup = useMemo(() => {
+    const arts = message.artifacts ?? [];
+    const uncommitted = arts.filter((a) => !a.committed && a.owner && a.repo);
+    if (uncommitted.length < 2) return null;
+    const owner = uncommitted[0].owner!;
+    const repo = uncommitted[0].repo!;
+    const sameRepo = uncommitted.filter((a) => a.owner === owner && a.repo === repo);
+    if (sameRepo.length < 2) return null;
+    const suggestedBranch =
+      sameRepo.find((a) => a.branch && a.branch !== "main")?.branch ||
+      "test/add-tests-and-fixes";
+    return { owner, repo, files: sameRepo, suggestedBranch };
+  }, [message.artifacts]);
+
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [batchBranch, setBatchBranch] = useState(
+    batchGroup?.suggestedBranch ?? "test/add-tests-and-fixes",
+  );
+  const [batchMessage, setBatchMessage] = useState("add verified tests and bug fixes");
+  const [batchCreatePr, setBatchCreatePr] = useState(true);
+  const [batchCommitting, setBatchCommitting] = useState(false);
+  const [batchError, setBatchError] = useState<string | null>(null);
+
   if (message.role === "user") {
     return (
       <article className={styles.userRow}>
@@ -34,6 +62,42 @@ export function MessageItem({
   }
 
   const isError = message.status === "error";
+
+  async function handleBatchCommit() {
+    if (!batchGroup || !userId || batchCommitting) return;
+    setBatchCommitting(true);
+    setBatchError(null);
+    try {
+      const targetBranch = batchBranch.trim() || batchGroup.suggestedBranch;
+      const res = await commitChanges({
+        user_id: userId,
+        owner: batchGroup.owner,
+        repo: batchGroup.repo,
+        files: batchGroup.files.map((f) => ({ path: f.filename, content: f.content })),
+        branch: targetBranch,
+        base_branch: "main",
+        create_new_branch: targetBranch !== "main",
+        open_pr: batchCreatePr && targetBranch !== "main",
+        commit_message: batchMessage.trim() || "add verified tests and bug fixes",
+      });
+
+      const updated = batchGroup.files.map((art) => ({
+        ...art,
+        branch: res.branch,
+        committed: true,
+        commit_url: res.commit_url,
+        pr_url: res.pr_url,
+      }));
+      onArtifactsCommitted?.(updated);
+      setBatchOpen(false);
+    } catch (err) {
+      setBatchError(
+        err instanceof ApiError ? err.message : "Failed to commit files in one Pull Request.",
+      );
+    } finally {
+      setBatchCommitting(false);
+    }
+  }
 
   return (
     <article className={styles.assistantRow}>
@@ -77,6 +141,113 @@ export function MessageItem({
                   onArtifactCommitted={onArtifactCommitted}
                 />
               ))}
+
+              {batchGroup && (
+                <section className={styles.batchBar} aria-label="Commit all files in one PR">
+                  {!batchOpen ? (
+                    <div className={styles.batchSummary}>
+                      <div className={styles.batchInfo}>
+                        <span className={styles.batchTitle}>
+                          Commit all {batchGroup.files.length} files together on{" "}
+                          <code>
+                            {batchGroup.owner}/{batchGroup.repo}
+                          </code>
+                        </span>
+                        <div className={styles.batchChips}>
+                          {batchGroup.files.map((f) => (
+                            <span key={f.id} className={styles.batchChip}>
+                              {f.filename}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBatchBranch(batchGroup.suggestedBranch);
+                          setBatchOpen(true);
+                        }}
+                        className={styles.authActionBtn}
+                      >
+                        <GitBranchIcon width={14} height={14} />
+                        <span>Commit All in One PR</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={styles.batchForm}>
+                      <div className={styles.batchFormGrid}>
+                        <label className={styles.batchField}>
+                          <span className={styles.batchFieldLabel}>Target branch</span>
+                          <input
+                            type="text"
+                            value={batchBranch}
+                            onChange={(e) => setBatchBranch(e.target.value)}
+                            className={styles.batchInput}
+                          />
+                        </label>
+                        <label className={styles.batchField}>
+                          <span className={styles.batchFieldLabel}>Commit & PR title</span>
+                          <input
+                            type="text"
+                            value={batchMessage}
+                            onChange={(e) => setBatchMessage(e.target.value)}
+                            className={styles.batchInput}
+                          />
+                        </label>
+                      </div>
+
+                      <label className={styles.batchCheck}>
+                        <input
+                          type="checkbox"
+                          checked={batchCreatePr}
+                          onChange={(e) => setBatchCreatePr(e.target.checked)}
+                        />
+                        <span>Open a single Pull Request into `main`</span>
+                      </label>
+
+                      {batchError && <p className={styles.batchError}>{batchError}</p>}
+
+                      <div className={styles.batchActions}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBatchOpen(false);
+                            setBatchError(null);
+                          }}
+                          className={styles.batchCancelBtn}
+                          disabled={batchCommitting}
+                        >
+                          Cancel
+                        </button>
+                        {githubConnected ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleBatchCommit()}
+                            className={styles.authActionBtn}
+                            disabled={batchCommitting}
+                          >
+                            <GitBranchIcon width={14} height={14} />
+                            <span>
+                              {batchCommitting
+                                ? "Committing…"
+                                : `Push ${batchGroup.files.length} Files & Open PR`}
+                            </span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={onConnectGitHub}
+                            className={styles.authActionBtn}
+                          >
+                            <GitHubIcon width={14} height={14} />
+                            <span>Connect GitHub to Commit</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
             </div>
           )}
 
@@ -105,7 +276,7 @@ export function ThinkingIndicator() {
   return (
     <div className={styles.thinkingRow} role="status" aria-live="polite">
       <span className={styles.pulse} />
-      <span className={styles.thinkingText}>Analyzing repository, docs & CI logs…</span>
+      <span className={styles.thinkingText}>Running specialist agent tools & sandbox checks…</span>
     </div>
   );
 }
