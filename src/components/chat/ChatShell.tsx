@@ -28,10 +28,13 @@ export function ChatShell() {
   const {
     userId,
     auth: githubAuth,
+    gitlabAuth,
     notice: authNotice,
     dismissNotice,
     connect: connectGitHub,
     disconnect: disconnectGitHub,
+    connectGitLab,
+    disconnectGitLab,
   } = useGitHubAuth();
 
   const [draft, setDraft] = useState("");
@@ -208,12 +211,15 @@ export function ChatShell() {
         gatewayStatus={gatewayStatus}
         agentCount={agents.length}
         githubAuth={githubAuth}
+        gitlabAuth={gitlabAuth}
         open={sidebarOpen}
         onSelect={setActiveId}
         onNewChat={handleNewChat}
         onDelete={deleteConversation}
         onConnectGitHub={connectGitHub}
         onDisconnectGitHub={() => void disconnectGitHub()}
+        onConnectGitLab={connectGitLab}
+        onDisconnectGitLab={() => void disconnectGitLab()}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
@@ -258,8 +264,10 @@ export function ChatShell() {
                   message={msg}
                   userId={userId}
                   githubConnected={Boolean(githubAuth?.connected)}
+                  gitlabConnected={Boolean(gitlabAuth?.connected)}
                   onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
                   onConnectGitHub={connectGitHub}
+                  onConnectGitLab={connectGitLab}
                   onArtifactCommitted={(art) => handleArtifactCommitted(msg.id, art)}
                   onArtifactsCommitted={(arts) => handleArtifactsCommitted(msg.id, arts)}
                 />

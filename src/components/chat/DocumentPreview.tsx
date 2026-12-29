@@ -89,6 +89,7 @@ export function DocumentPreview({
       if (isMarkdown) {
         const res = await commitDocument({
           user_id: userId,
+          provider: artifact.provider ?? "github",
           owner: artifact.owner,
           repo: artifact.repo,
           path: artifact.filename,
@@ -109,6 +110,7 @@ export function DocumentPreview({
       } else {
         const res = await commitChanges({
           user_id: userId,
+          provider: artifact.provider ?? "github",
           owner: artifact.owner,
           repo: artifact.repo,
           files: [{ path: artifact.filename, content: artifact.content }],

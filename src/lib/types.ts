@@ -1,10 +1,13 @@
 export type Role = "user" | "assistant";
 
+export type VCSProvider = "github" | "gitlab";
+
 export interface DocumentArtifact {
   id: string;
   filename: string;
   content: string;
   language: string;
+  provider?: VCSProvider;
   owner?: string | null;
   repo?: string | null;
   branch: string;
@@ -57,6 +60,7 @@ export interface OrchestrateResponse {
 
 export interface CommitDocRequest {
   user_id: string;
+  provider?: VCSProvider;
   owner: string;
   repo: string;
   path: string;
@@ -86,6 +90,7 @@ export interface CommitFileItem {
 
 export interface CommitChangesRequest {
   user_id: string;
+  provider?: VCSProvider;
   owner: string;
   repo: string;
   files: CommitFileItem[];

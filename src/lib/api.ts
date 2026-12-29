@@ -77,6 +77,24 @@ export async function disconnectGitHub(userId: string): Promise<void> {
   await parseResponse<{ disconnected: boolean }>(res);
 }
 
+export async function fetchGitLabAuthStatus(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<GitHubAuthStatus> {
+  const res = await fetch(`/api/auth/gitlab/status?user_id=${encodeURIComponent(userId)}`, {
+    cache: "no-store",
+    signal,
+  });
+  return parseResponse<GitHubAuthStatus>(res);
+}
+
+export async function disconnectGitLab(userId: string): Promise<void> {
+  const res = await fetch(`/api/auth/gitlab/disconnect?user_id=${encodeURIComponent(userId)}`, {
+    method: "POST",
+  });
+  await parseResponse<{ disconnected: boolean }>(res);
+}
+
 export async function commitDocument(request: CommitDocRequest): Promise<CommitDocResponse> {
   const res = await fetch("/api/docs/commit", {
     method: "POST",

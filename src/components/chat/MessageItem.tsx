@@ -14,8 +14,10 @@ interface MessageItemProps {
   message: ChatMessage;
   userId: string;
   githubConnected: boolean;
+  gitlabConnected?: boolean;
   onRetry?: () => void;
   onConnectGitHub?: () => void;
+  onConnectGitLab?: () => void;
   onArtifactCommitted?: (artifact: DocumentArtifact) => void;
   onArtifactsCommitted?: (artifacts: DocumentArtifact[]) => void;
 }
@@ -24,8 +26,10 @@ export function MessageItem({
   message,
   userId,
   githubConnected,
+  gitlabConnected = false,
   onRetry,
   onConnectGitHub,
+  onConnectGitLab,
   onArtifactCommitted,
   onArtifactsCommitted,
 }: MessageItemProps) {
@@ -54,7 +58,8 @@ export function MessageItem({
     const defaultMessage = isDevopsBatch
       ? "add validated devops and ci-cd configs"
       : "add verified tests and bug fixes";
-    return { owner, repo, files: sameRepo, suggestedBranch, defaultMessage, hasWorkflows };
+    const provider: "github" | "gitlab" = sameRepo[0].provider === "gitlab" ? "gitlab" : "github";
+    return { owner, repo, provider, files: sameRepo, suggestedBranch, defaultMessage, hasWorkflows };
   }, [message.artifacts]);
 
   const [batchOpen, setBatchOpen] = useState(false);
@@ -84,6 +89,7 @@ export function MessageItem({
       const targetBranch = batchBranch.trim() || batchGroup.suggestedBranch;
       const res = await commitChanges({
         user_id: userId,
+        provider: batchGroup.provider,
         owner: batchGroup.owner,
         repo: batchGroup.repo,
         files: batchGroup.files.map((f) => ({ path: f.filename, content: f.content })),
@@ -150,8 +156,14 @@ export function MessageItem({
                   key={artifact.id}
                   artifact={artifact}
                   userId={userId}
-                  githubConnected={githubConnected}
-                  onConnectGitHub={onConnectGitHub ?? (() => {})}
+                  githubConnected={
+                    artifact.provider === "gitlab" ? gitlabConnected : githubConnected
+                  }
+                  onConnectGitHub={
+                    artifact.provider === "gitlab"
+                      ? (onConnectGitLab ?? (() => {}))
+                      : (onConnectGitHub ?? (() => {}))
+                  }
                   onArtifactCommitted={onArtifactCommitted}
                 />
               ))}
@@ -234,7 +246,7 @@ export function MessageItem({
                         >
                           Cancel
                         </button>
-                        {githubConnected ? (
+                        {(batchGroup.provider === "gitlab" ? gitlabConnected : githubConnected) ? (
                           <button
                             type="button"
                             onClick={() => void handleBatchCommit()}
@@ -245,17 +257,23 @@ export function MessageItem({
                             <span>
                               {batchCommitting
                                 ? "Committing…"
-                                : `Push ${batchGroup.files.length} Files & Open PR`}
+                                : `Push ${batchGroup.files.length} Files & Open ${batchGroup.provider === "gitlab" ? "MR" : "PR"}`}
                             </span>
                           </button>
                         ) : (
                           <button
                             type="button"
-                            onClick={onConnectGitHub}
+                            onClick={
+                              batchGroup.provider === "gitlab"
+                                ? onConnectGitLab
+                                : onConnectGitHub
+                            }
                             className={styles.authActionBtn}
                           >
                             <GitHubIcon width={14} height={14} />
-                            <span>Connect GitHub to Commit</span>
+                            <span>
+                              Connect {batchGroup.provider === "gitlab" ? "GitLab" : "GitHub"} to Commit
+                            </span>
                           </button>
                         )}
                       </div>

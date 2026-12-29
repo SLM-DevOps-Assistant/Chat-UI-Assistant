@@ -2,7 +2,14 @@
 
 import type { Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
 import { cx } from "@/lib/utils";
-import { GitHubIcon, LogoMark, LogOutIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import {
+  GitHubIcon,
+  GitLabIcon,
+  LogoMark,
+  LogOutIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@/components/icons";
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
@@ -11,12 +18,15 @@ interface SidebarProps {
   gatewayStatus: GatewayStatus;
   agentCount: number;
   githubAuth: GitHubAuthStatus | null;
+  gitlabAuth: GitHubAuthStatus | null;
   open: boolean;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
   onConnectGitHub: () => void;
   onDisconnectGitHub: () => void;
+  onConnectGitLab: () => void;
+  onDisconnectGitLab: () => void;
   onCloseMobile: () => void;
 }
 
@@ -26,12 +36,15 @@ export function Sidebar({
   gatewayStatus,
   agentCount,
   githubAuth,
+  gitlabAuth,
   open,
   onSelect,
   onNewChat,
   onDelete,
   onConnectGitHub,
   onDisconnectGitHub,
+  onConnectGitLab,
+  onDisconnectGitLab,
   onCloseMobile,
 }: SidebarProps) {
   return (
@@ -109,7 +122,7 @@ export function Sidebar({
                 <GitHubIcon width={15} height={15} className={styles.ghIcon} />
                 <div className={styles.connectedText}>
                   <span className={styles.connectedUser}>@{githubAuth.login}</span>
-                  <span className={styles.connectedSub}>Private repos enabled</span>
+                  <span className={styles.connectedSub}>GitHub connected</span>
                 </div>
               </div>
               <button
@@ -130,11 +143,47 @@ export function Sidebar({
               title={
                 githubAuth?.oauth_configured === false
                   ? "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
-                  : "Authorize GitHub to inspect private repositories"
+                  : "Authorize GitHub to inspect private repositories and open PRs"
               }
             >
               <GitHubIcon width={15} height={15} />
               <span>Connect GitHub</span>
+            </button>
+          )}
+
+          {gitlabAuth?.connected ? (
+            <div className={styles.connectedRow} style={{ marginTop: 8 }}>
+              <div className={styles.connectedInfo}>
+                <GitLabIcon width={15} height={15} className={styles.ghIcon} />
+                <div className={styles.connectedText}>
+                  <span className={styles.connectedUser}>@{gitlabAuth.login}</span>
+                  <span className={styles.connectedSub}>GitLab connected</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onDisconnectGitLab}
+                className={styles.disconnectBtn}
+                title="Disconnect GitLab"
+                aria-label="Disconnect GitLab"
+              >
+                <LogOutIcon width={14} height={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onConnectGitLab}
+              className={styles.connectBtn}
+              style={{ marginTop: 8 }}
+              title={
+                gitlabAuth?.oauth_configured === false
+                  ? "Set GITLAB_OAUTH_CLIENT_ID and GITLAB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
+                  : "Authorize GitLab to inspect private projects and open Merge Requests"
+              }
+            >
+              <GitLabIcon width={15} height={15} />
+              <span>Connect GitLab</span>
             </button>
           )}
         </div>
