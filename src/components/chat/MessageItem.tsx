@@ -5,7 +5,7 @@ import { ApiError, commitChanges } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { humanizeAgent } from "@/lib/utils";
 import { CopyButton } from "@/components/CopyButton";
-import { GitBranchIcon, GitHubIcon, RetryIcon } from "@/components/icons";
+import { GitBranchIcon, GitHubIcon, GitLabIcon, RetryIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown/Markdown";
 import { DocumentPreview } from "./DocumentPreview";
 import styles from "./MessageItem.module.css";
@@ -284,14 +284,24 @@ export function MessageItem({
             </div>
           )}
 
-          {message.authRequired && onConnectGitHub && (
+          {message.authRequired && (message.authProvider === "gitlab" ? onConnectGitLab : onConnectGitHub) && (
             <div className={styles.authPrompt}>
               <span className={styles.authPromptText}>
-                This action requires GitHub OAuth authorization.
+                This action requires {message.authProvider === "gitlab" ? "GitLab" : "GitHub"} OAuth authorization.
               </span>
-              <button type="button" onClick={onConnectGitHub} className={styles.authActionBtn}>
-                <GitHubIcon width={14} height={14} />
-                <span>Connect GitHub</span>
+              <button
+                type="button"
+                onClick={message.authProvider === "gitlab" ? onConnectGitLab : onConnectGitHub}
+                className={styles.authActionBtn}
+              >
+                {message.authProvider === "gitlab" ? (
+                  <GitLabIcon width={14} height={14} />
+                ) : (
+                  <GitHubIcon width={14} height={14} />
+                )}
+                <span>
+                  Connect {message.authProvider === "gitlab" ? "GitLab" : "GitHub"}
+                </span>
               </button>
             </div>
           )}

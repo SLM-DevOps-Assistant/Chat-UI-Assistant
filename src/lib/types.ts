@@ -25,6 +25,7 @@ export interface ChatMessage {
   routingReason?: string;
   toolCalls?: number;
   authRequired?: boolean;
+  authProvider?: VCSProvider;
   artifacts?: DocumentArtifact[];
   status?: "error";
 }
@@ -54,6 +55,7 @@ export interface OrchestrateResponse {
   response: string;
   tool_calls_made: number;
   auth_required?: boolean;
+  auth_provider?: VCSProvider | null;
   auth_url?: string | null;
   artifacts?: DocumentArtifact[];
 }

@@ -107,6 +107,7 @@ export function ChatShell() {
           routingReason: res.routing_reason,
           toolCalls: res.tool_calls_made,
           authRequired: Boolean(res.auth_required),
+          authProvider: res.auth_provider ?? undefined,
           artifacts: res.artifacts && res.artifacts.length > 0 ? res.artifacts : undefined,
         };
 
