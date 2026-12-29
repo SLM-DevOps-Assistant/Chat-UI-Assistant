@@ -284,27 +284,28 @@ export function MessageItem({
             </div>
           )}
 
-          {message.authRequired && (message.authProvider === "gitlab" ? onConnectGitLab : onConnectGitHub) && (
-            <div className={styles.authPrompt}>
-              <span className={styles.authPromptText}>
-                This action requires {message.authProvider === "gitlab" ? "GitLab" : "GitHub"} OAuth authorization.
-              </span>
-              <button
-                type="button"
-                onClick={message.authProvider === "gitlab" ? onConnectGitLab : onConnectGitHub}
-                className={styles.authActionBtn}
-              >
-                {message.authProvider === "gitlab" ? (
-                  <GitLabIcon width={14} height={14} />
-                ) : (
-                  <GitHubIcon width={14} height={14} />
-                )}
-                <span>
-                  Connect {message.authProvider === "gitlab" ? "GitLab" : "GitHub"}
+          {message.authRequired && (() => {
+            const isGitLabAuth =
+              message.authProvider === "gitlab" ||
+              (!message.authProvider && /\bgitlab\b/i.test(message.content));
+            const handler = isGitLabAuth ? onConnectGitLab : onConnectGitHub;
+            if (!handler) return null;
+            return (
+              <div className={styles.authPrompt}>
+                <span className={styles.authPromptText}>
+                  This action requires {isGitLabAuth ? "GitLab" : "GitHub"} OAuth authorization.
                 </span>
-              </button>
-            </div>
-          )}
+                <button type="button" onClick={handler} className={styles.authActionBtn}>
+                  {isGitLabAuth ? (
+                    <GitLabIcon width={14} height={14} />
+                  ) : (
+                    <GitHubIcon width={14} height={14} />
+                  )}
+                  <span>Connect {isGitLabAuth ? "GitLab" : "GitHub"}</span>
+                </button>
+              </div>
+            );
+          })()}
 
           <footer className={styles.actions}>
             <CopyButton text={message.content} label="Copy markdown" />
