@@ -10,6 +10,7 @@ interface ComposerProps {
   agents: AgentInfo[];
   targetAgent: string;
   busy: boolean;
+  focusKey?: string | null;
   onChange: (value: string) => void;
   onTargetAgentChange: (agent: string) => void;
   onSubmit: () => void;
@@ -21,12 +22,17 @@ export function Composer({
   agents,
   targetAgent,
   busy,
+  focusKey,
   onChange,
   onTargetAgentChange,
   onSubmit,
   onStop,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    textareaRef.current?.focus();
+  }, [focusKey]);
 
   useEffect(() => {
     const el = textareaRef.current;
@@ -53,7 +59,7 @@ export function Composer({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Paste a public GitHub URL or ask an engineering question…"
+          placeholder="Paste a GitHub or GitLab URL, check Docker Hub tags, or ask an engineering question…"
           className={styles.textarea}
           aria-label="Message prompt"
         />
@@ -105,7 +111,7 @@ export function Composer({
       </div>
 
       <p className={styles.caption}>
-        Enter to send · Shift + Enter for new line · Powered by LangGraph & GitHub MCP
+        Enter to send · Shift + Enter for new line · Alt + N for new review · GitHub, GitLab &amp; Docker Hub MCP
       </p>
     </div>
   );

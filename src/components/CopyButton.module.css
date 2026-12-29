@@ -28,3 +28,7 @@
   background: rgb(255 255 255 / 0.07);
   color: var(--code-ink);
 }
+
+.copied {
+  color: var(--success);
+}

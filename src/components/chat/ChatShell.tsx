@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
+import { useTheme } from "@/hooks/useTheme";
 import { ApiError, sendChat } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
@@ -25,6 +26,7 @@ export function ChatShell() {
     deleteConversation,
   } = useConversations();
   const { agents, status: gatewayStatus } = useAgents();
+  const { theme, toggleTheme } = useTheme();
   const {
     userId,
     auth: githubAuth,
@@ -149,11 +151,22 @@ export function ChatShell() {
     abortRef.current?.abort();
   }
 
-  function handleNewChat() {
-    if (busy) handleStop();
+  const handleNewChat = useCallback(() => {
+    if (busy) abortRef.current?.abort();
     setActiveId(null);
     setDraft("");
-  }
+  }, [busy, setActiveId]);
+
+  useEffect(() => {
+    function onKeyDown(e: globalThis.KeyboardEvent) {
+      if (e.altKey && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        handleNewChat();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleNewChat]);
 
   function handleRetry(failedAssistantId: string) {
     if (!active || busy) return;
@@ -213,6 +226,7 @@ export function ChatShell() {
         agentCount={agents.length}
         githubAuth={githubAuth}
         gitlabAuth={gitlabAuth}
+        theme={theme}
         open={sidebarOpen}
         onSelect={setActiveId}
         onNewChat={handleNewChat}
@@ -221,6 +235,7 @@ export function ChatShell() {
         onDisconnectGitHub={() => void disconnectGitHub()}
         onConnectGitLab={connectGitLab}
         onDisconnectGitLab={() => void disconnectGitLab()}
+        onToggleTheme={toggleTheme}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
@@ -245,6 +260,17 @@ export function ChatShell() {
           </button>
         </header>
 
+        {messages.length > 0 && (
+          <header className={styles.desktopBar}>
+            <span className={styles.desktopTitle} title={active?.title}>
+              {active?.title ?? "Active Review"}
+            </span>
+            <span className={styles.desktopMeta}>
+              {messages.length} {messages.length === 1 ? "message" : "messages"}
+            </span>
+          </header>
+        )}
+
         {authNotice && (
           <div className={styles.noticeBanner} role="status">
             <span>{authNotice}</span>
@@ -256,23 +282,36 @@ export function ChatShell() {
 
         <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
           {messages.length === 0 ? (
-            <EmptyState agents={agents} onPickPrompt={(p) => void submitPrompt(p)} />
+            <EmptyState
+              agents={agents}
+              targetAgent={targetAgent}
+              onSelectAgent={setTargetAgent}
+              onPickPrompt={(p) => void submitPrompt(p)}
+            />
           ) : (
             <div className={styles.thread}>
-              {messages.map((msg) => (
-                <MessageItem
-                  key={msg.id}
-                  message={msg}
-                  userId={userId}
-                  githubConnected={Boolean(githubAuth?.connected)}
-                  gitlabConnected={Boolean(gitlabAuth?.connected)}
-                  onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
-                  onConnectGitHub={connectGitHub}
-                  onConnectGitLab={connectGitLab}
-                  onArtifactCommitted={(art) => handleArtifactCommitted(msg.id, art)}
-                  onArtifactsCommitted={(arts) => handleArtifactsCommitted(msg.id, arts)}
-                />
-              ))}
+              {messages.map((msg, idx) => {
+                const isLastAssistant =
+                  msg.role === "assistant" && idx === messages.length - 1 && !busy;
+                return (
+                  <MessageItem
+                    key={msg.id}
+                    message={msg}
+                    userId={userId}
+                    githubConnected={Boolean(githubAuth?.connected)}
+                    gitlabConnected={Boolean(gitlabAuth?.connected)}
+                    onRetry={
+                      msg.status === "error" || isLastAssistant
+                        ? () => handleRetry(msg.id)
+                        : undefined
+                    }
+                    onConnectGitHub={connectGitHub}
+                    onConnectGitLab={connectGitLab}
+                    onArtifactCommitted={(art) => handleArtifactCommitted(msg.id, art)}
+                    onArtifactsCommitted={(arts) => handleArtifactsCommitted(msg.id, arts)}
+                  />
+                );
+              })}
               {busy && <ThinkingIndicator />}
             </div>
           )}
@@ -294,6 +333,7 @@ export function ChatShell() {
           agents={agents}
           targetAgent={targetAgent}
           busy={busy}
+          focusKey={activeId}
           onChange={setDraft}
           onTargetAgentChange={setTargetAgent}
           onSubmit={() => void submitPrompt(draft)}

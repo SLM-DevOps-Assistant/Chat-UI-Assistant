@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiError, commitChanges } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
-import { humanizeAgent } from "@/lib/utils";
+import { formatClockTime, humanizeAgent } from "@/lib/utils";
 import { CopyButton } from "@/components/CopyButton";
 import { GitBranchIcon, GitHubIcon, GitLabIcon, RetryIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown/Markdown";
@@ -131,6 +131,7 @@ export function MessageItem({
             {message.toolCalls} tool {message.toolCalls === 1 ? "call" : "calls"}
           </span>
         )}
+        <span className={styles.timestamp}>{formatClockTime(message.createdAt)}</span>
       </header>
 
       {isError ? (
@@ -309,6 +310,17 @@ export function MessageItem({
 
           <footer className={styles.actions}>
             <CopyButton text={message.content} label="Copy markdown" />
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                className={styles.actionBtn}
+                title="Regenerate response"
+              >
+                <RetryIcon width={13} height={13} />
+                <span>Regenerate</span>
+              </button>
+            )}
           </footer>
         </>
       )}
@@ -316,11 +328,28 @@ export function MessageItem({
   );
 }
 
+const THINKING_STAGES = [
+  "Routing request through supervisor…",
+  "Inspecting repository & MCP tools…",
+  "Running sandbox analysis, tests, or validation…",
+  "Synthesizing structured engineering report…",
+];
+
 export function ThinkingIndicator() {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setElapsed((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const stage = THINKING_STAGES[Math.min(Math.floor(elapsed / 6), THINKING_STAGES.length - 1)];
+
   return (
     <div className={styles.thinkingRow} role="status" aria-live="polite">
       <span className={styles.pulse} />
-      <span className={styles.thinkingText}>Running specialist agent tools & sandbox checks…</span>
+      <span className={styles.thinkingText}>{stage}</span>
+      <span className={styles.thinkingTimer}>{elapsed}s</span>
     </div>
   );
 }

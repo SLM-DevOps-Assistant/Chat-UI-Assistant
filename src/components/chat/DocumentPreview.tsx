@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import hljs from "highlight.js";
 import { ApiError, commitChanges, commitDocument } from "@/lib/api";
 import type { DocumentArtifact } from "@/lib/types";
 import { cx } from "@/lib/utils";
@@ -64,6 +65,16 @@ export function DocumentPreview({
   const [commitError, setCommitError] = useState<string | null>(null);
 
   const codeLines = useMemo(() => artifact.content.split("\n"), [artifact.content]);
+  const highlightedHtml = useMemo(() => {
+    const lang = (artifact.language || "").toLowerCase();
+    try {
+      return lang && hljs.getLanguage(lang)
+        ? hljs.highlight(artifact.content, { language: lang, ignoreIllegals: true }).value
+        : hljs.highlightAuto(artifact.content).value;
+    } catch {
+      return null;
+    }
+  }, [artifact.content, artifact.language]);
   const hasRepo = Boolean(artifact.owner && artifact.repo);
 
   function handleDownload() {
@@ -221,16 +232,25 @@ export function DocumentPreview({
           </div>
         ) : (
           <div className={styles.codePane}>
-            <pre className={styles.codePre}>
-              <code>
-                {codeLines.map((line, i) => (
-                  <span key={i} className={styles.codeLine}>
-                    <span className={styles.lineNum}>{i + 1}</span>
-                    <span className={styles.lineText}>{line || " "}</span>
+            <div className={styles.codeGrid}>
+              <div className={styles.gutter} aria-hidden="true">
+                {codeLines.map((_, i) => (
+                  <span key={i} className={styles.lineNum}>
+                    {i + 1}
                   </span>
                 ))}
-              </code>
-            </pre>
+              </div>
+              <pre className={styles.codePre}>
+                {highlightedHtml ? (
+                  <code
+                    className="hljs"
+                    dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+                  />
+                ) : (
+                  <code>{artifact.content}</code>
+                )}
+              </pre>
+            </div>
           </div>
         )}
       </div>

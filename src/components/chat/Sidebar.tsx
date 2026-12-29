@@ -1,13 +1,18 @@
 "use client";
 
+import { useMemo, useState } from "react";
+import type { ThemeMode } from "@/hooks/useTheme";
 import type { Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
-import { cx } from "@/lib/utils";
+import { cx, formatRelativeTime } from "@/lib/utils";
 import {
   GitHubIcon,
   GitLabIcon,
   LogoMark,
   LogOutIcon,
+  MoonIcon,
   PlusIcon,
+  SearchIcon,
+  SunIcon,
   TrashIcon,
 } from "@/components/icons";
 import styles from "./Sidebar.module.css";
@@ -19,6 +24,7 @@ interface SidebarProps {
   agentCount: number;
   githubAuth: GitHubAuthStatus | null;
   gitlabAuth: GitHubAuthStatus | null;
+  theme: ThemeMode;
   open: boolean;
   onSelect: (id: string) => void;
   onNewChat: () => void;
@@ -27,6 +33,7 @@ interface SidebarProps {
   onDisconnectGitHub: () => void;
   onConnectGitLab: () => void;
   onDisconnectGitLab: () => void;
+  onToggleTheme: () => void;
   onCloseMobile: () => void;
 }
 
@@ -37,6 +44,7 @@ export function Sidebar({
   agentCount,
   githubAuth,
   gitlabAuth,
+  theme,
   open,
   onSelect,
   onNewChat,
@@ -45,22 +53,43 @@ export function Sidebar({
   onDisconnectGitHub,
   onConnectGitLab,
   onDisconnectGitLab,
+  onToggleTheme,
   onCloseMobile,
 }: SidebarProps) {
+  const [filter, setFilter] = useState("");
+
+  const filteredConversations = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) return conversations;
+    return conversations.filter((c) => c.title.toLowerCase().includes(q));
+  }, [conversations, filter]);
+
   return (
     <>
       {open && <div className={styles.backdrop} onClick={onCloseMobile} aria-hidden />}
       <aside className={cx(styles.sidebar, open && styles.open)} aria-label="Chat history">
         <div className={styles.header}>
-          <div className={styles.brand}>
-            <span className={styles.logo}>
-              <LogoMark width={24} height={24} />
-            </span>
-            <div className={styles.brandText}>
-              <span className={styles.brandName}>DevOps Studio</span>
-              <span className={styles.brandSub}>SLM Gateway</span>
+          <div className={styles.brandRow}>
+            <div className={styles.brand}>
+              <span className={styles.logo}>
+                <LogoMark width={24} height={24} />
+              </span>
+              <div className={styles.brandText}>
+                <span className={styles.brandName}>DevOps Studio</span>
+                <span className={styles.brandSub}>SLM Gateway</span>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className={styles.themeBtn}
+              title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {theme === "dark" ? <SunIcon width={15} height={15} /> : <MoonIcon width={15} height={15} />}
+            </button>
           </div>
+
           <button
             type="button"
             onClick={() => {
@@ -72,14 +101,37 @@ export function Sidebar({
             <PlusIcon width={15} height={15} />
             <span>New review</span>
           </button>
+
+          {conversations.length >= 4 && (
+            <label className={styles.searchBox}>
+              <SearchIcon width={13} height={13} className={styles.searchIcon} />
+              <input
+                type="search"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Filter threads…"
+                className={styles.searchInput}
+                aria-label="Filter threads"
+              />
+            </label>
+          )}
         </div>
 
-        <div className={styles.sectionLabel}>Threads</div>
+        <div className={styles.sectionLabel}>
+          <span>Threads</span>
+          {conversations.length > 0 && (
+            <span className={styles.threadCount}>{conversations.length}</span>
+          )}
+        </div>
         <nav className={styles.list}>
           {conversations.length === 0 ? (
-            <p className={styles.empty}>No conversations yet. Paste a GitHub URL to begin.</p>
+            <p className={styles.empty}>
+              No threads yet. Paste a GitHub, GitLab, or Docker Hub prompt to begin.
+            </p>
+          ) : filteredConversations.length === 0 ? (
+            <p className={styles.empty}>No threads match &ldquo;{filter}&rdquo;.</p>
           ) : (
-            conversations.map((conv) => {
+            filteredConversations.map((conv) => {
               const isActive = conv.id === activeId;
               return (
                 <div
@@ -96,6 +148,7 @@ export function Sidebar({
                     title={conv.title}
                   >
                     <span className={styles.itemTitle}>{conv.title}</span>
+                    <span className={styles.itemTime}>{formatRelativeTime(conv.updatedAt)}</span>
                   </button>
                   <button
                     type="button"
@@ -116,76 +169,78 @@ export function Sidebar({
         </nav>
 
         <div className={styles.authSection}>
-          {githubAuth?.connected ? (
-            <div className={styles.connectedRow}>
-              <div className={styles.connectedInfo}>
-                <GitHubIcon width={15} height={15} className={styles.ghIcon} />
-                <div className={styles.connectedText}>
-                  <span className={styles.connectedUser}>@{githubAuth.login}</span>
-                  <span className={styles.connectedSub}>GitHub connected</span>
+          <div className={styles.authLabel}>Connected Providers</div>
+          <div className={styles.authList}>
+            {githubAuth?.connected ? (
+              <div className={styles.connectedRow}>
+                <div className={styles.connectedInfo}>
+                  <GitHubIcon width={15} height={15} className={styles.ghIcon} />
+                  <div className={styles.connectedText}>
+                    <span className={styles.connectedUser}>@{githubAuth.login}</span>
+                    <span className={styles.connectedSub}>GitHub connected</span>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={onDisconnectGitHub}
+                  className={styles.disconnectBtn}
+                  title="Disconnect GitHub"
+                  aria-label="Disconnect GitHub"
+                >
+                  <LogOutIcon width={14} height={14} />
+                </button>
               </div>
+            ) : (
               <button
                 type="button"
-                onClick={onDisconnectGitHub}
-                className={styles.disconnectBtn}
-                title="Disconnect GitHub"
-                aria-label="Disconnect GitHub"
+                onClick={onConnectGitHub}
+                className={styles.connectBtn}
+                title={
+                  githubAuth?.oauth_configured === false
+                    ? "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
+                    : "Authorize GitHub to inspect private repositories and open PRs"
+                }
               >
-                <LogOutIcon width={14} height={14} />
+                <GitHubIcon width={15} height={15} />
+                <span>Connect GitHub</span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onConnectGitHub}
-              className={styles.connectBtn}
-              title={
-                githubAuth?.oauth_configured === false
-                  ? "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
-                  : "Authorize GitHub to inspect private repositories and open PRs"
-              }
-            >
-              <GitHubIcon width={15} height={15} />
-              <span>Connect GitHub</span>
-            </button>
-          )}
+            )}
 
-          {gitlabAuth?.connected ? (
-            <div className={styles.connectedRow} style={{ marginTop: 8 }}>
-              <div className={styles.connectedInfo}>
-                <GitLabIcon width={15} height={15} className={styles.ghIcon} />
-                <div className={styles.connectedText}>
-                  <span className={styles.connectedUser}>@{gitlabAuth.login}</span>
-                  <span className={styles.connectedSub}>GitLab connected</span>
+            {gitlabAuth?.connected ? (
+              <div className={styles.connectedRow}>
+                <div className={styles.connectedInfo}>
+                  <GitLabIcon width={15} height={15} className={styles.ghIcon} />
+                  <div className={styles.connectedText}>
+                    <span className={styles.connectedUser}>@{gitlabAuth.login}</span>
+                    <span className={styles.connectedSub}>GitLab connected</span>
+                  </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={onDisconnectGitLab}
+                  className={styles.disconnectBtn}
+                  title="Disconnect GitLab"
+                  aria-label="Disconnect GitLab"
+                >
+                  <LogOutIcon width={14} height={14} />
+                </button>
               </div>
+            ) : (
               <button
                 type="button"
-                onClick={onDisconnectGitLab}
-                className={styles.disconnectBtn}
-                title="Disconnect GitLab"
-                aria-label="Disconnect GitLab"
+                onClick={onConnectGitLab}
+                className={styles.connectBtn}
+                title={
+                  gitlabAuth?.oauth_configured === false
+                    ? "Set GITLAB_OAUTH_CLIENT_ID and GITLAB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
+                    : "Authorize GitLab to inspect private projects and open Merge Requests"
+                }
               >
-                <LogOutIcon width={14} height={14} />
+                <GitLabIcon width={15} height={15} />
+                <span>Connect GitLab</span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onConnectGitLab}
-              className={styles.connectBtn}
-              style={{ marginTop: 8 }}
-              title={
-                gitlabAuth?.oauth_configured === false
-                  ? "Set GITLAB_OAUTH_CLIENT_ID and GITLAB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
-                  : "Authorize GitLab to inspect private projects and open Merge Requests"
-              }
-            >
-              <GitLabIcon width={15} height={15} />
-              <span>Connect GitLab</span>
-            </button>
-          )}
+            )}
+          </div>
         </div>
 
         <div className={styles.footer}>

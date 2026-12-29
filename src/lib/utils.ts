@@ -14,17 +14,24 @@ export function createId(): string {
   });
 }
 
-const GITHUB_REPO_PATTERN = /github\.com\/([\w.-]+\/[\w.-]+)/i;
+const REPO_SLUG_PATTERN = /(?:github|gitlab)\.com\/([\w.-]+(?:\/[\w.-]+)+)/i;
 
-/** Short sidebar title: the `owner/repo` slug when present, otherwise a trimmed prompt. */
+/** Short sidebar title: `owner/repo` slug for GitHub or GitLab URLs, otherwise a trimmed prompt. */
 export function deriveTitle(prompt: string): string {
-  const repo = GITHUB_REPO_PATTERN.exec(prompt)?.[1]?.replace(/\.git$/, "");
-  if (repo) return repo;
+  const match = REPO_SLUG_PATTERN.exec(prompt)?.[1];
+  if (match) {
+    const cleaned = match
+      .replace(/\/-\/.*$/, "")
+      .replace(/\/(?:pull|issues|tree|blob)\/.*$/, "")
+      .replace(/\.git$/, "")
+      .replace(/\/+$/, "");
+    if (cleaned) return cleaned;
+  }
   const clean = prompt.replace(/\s+/g, " ").trim();
   return clean.length > 48 ? `${clean.slice(0, 47)}…` : clean;
 }
 
-/** `code_analyst` -> `Code Analyst`; `code_analyst,documentation_agent` -> `Code Analyst → Documentation Agent` */
+/** `code_analyst` -> `Code Analyst`; `code_analyst,devops_agent` -> `Code Analyst → DevOps Agent` */
 export function humanizeAgent(name?: string): string {
   if (!name) return "Assistant";
   return name
@@ -43,4 +50,27 @@ export function humanizeAgent(name?: string): string {
     })
     .filter(Boolean)
     .join(" → ");
+}
+
+/** Compact relative timestamp for sidebar threads (`Now`, `4m`, `2h`, `Yesterday`, `Dec 29`). */
+export function formatRelativeTime(timestamp: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (diffSec < 60) return "Now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays === 1) return "1d";
+  if (diffDays < 7) return `${diffDays}d`;
+  return new Date(timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Short 24h clock timestamp for message metadata (`14:32`). */
+export function formatClockTime(timestamp: number): string {
+  return new Date(timestamp).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 }
