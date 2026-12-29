@@ -24,13 +24,21 @@ export function deriveTitle(prompt: string): string {
   return clean.length > 48 ? `${clean.slice(0, 47)}…` : clean;
 }
 
-/** `code_analyst` -> `Code Analyst` */
+/** `code_analyst` -> `Code Analyst`; `code_analyst,documentation_agent` -> `Code Analyst → Documentation Agent` */
 export function humanizeAgent(name?: string): string {
   if (!name) return "Assistant";
-  if (name === "fallback") return "Gateway";
   return name
-    .split(/[_-]/)
+    .split(",")
+    .map((segment) => {
+      const trimmed = segment.trim();
+      if (!trimmed) return "";
+      if (trimmed === "fallback") return "Gateway";
+      return trimmed
+        .split(/[_-]/)
+        .filter(Boolean)
+        .map((part) => part[0].toUpperCase() + part.slice(1))
+        .join(" ");
+    })
     .filter(Boolean)
-    .map((part) => part[0].toUpperCase() + part.slice(1))
-    .join(" ");
+    .join(" → ");
 }

@@ -6,16 +6,16 @@ import styles from "./EmptyState.module.css";
 
 const STARTER_PROMPTS = [
   {
-    label: "Full review + static analysis",
-    prompt: "Run static analysis, tests, and review code quality in https://github.com/octocat/Hello-World",
+    label: "Review PR: code + outdated docs",
+    prompt: "Review PR #1 on https://github.com/JunaidUthman/slm-code-analyst-test-repo for bugs, security issues, and flag any outdated docs",
   },
   {
-    label: "Diagnose failing GitHub Actions",
-    prompt: "Inspect the latest GitHub Actions CI runs and diagnose any failures in https://github.com/owner/repo",
+    label: "Generate README & docstrings",
+    prompt: "Generate an updated README.md and inline docstrings for https://github.com/JunaidUthman/slm-code-analyst-test-repo",
   },
   {
-    label: "Review a private repository",
-    prompt: "Analyze my private repository for security risks, complexity, and missing tests",
+    label: "Full audit: static checks, tests & CI",
+    prompt: "Run static analysis, execute unit tests, and diagnose GitHub Actions CI for https://github.com/JunaidUthman/slm-code-analyst-test-repo",
   },
 ];
 

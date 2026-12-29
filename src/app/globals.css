@@ -222,6 +222,11 @@ button {
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid var(--border);
+  overflow-wrap: break-word;
+}
+
+.markdown td:first-child {
+  white-space: nowrap;
 }
 
 .markdown th {
