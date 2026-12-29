@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
+import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { ApiError, sendChat } from "@/lib/api";
 import type { ChatMessage } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
@@ -24,6 +25,14 @@ export function ChatShell() {
     deleteConversation,
   } = useConversations();
   const { agents, status: gatewayStatus } = useAgents();
+  const {
+    userId,
+    auth: githubAuth,
+    notice: authNotice,
+    dismissNotice,
+    connect: connectGitHub,
+    disconnect: disconnectGitHub,
+  } = useGitHubAuth();
 
   const [draft, setDraft] = useState("");
   const [targetAgent, setTargetAgent] = useState("");
@@ -80,6 +89,7 @@ export function ChatShell() {
           {
             thread_id: threadId,
             prompt,
+            user_id: userId || undefined,
             target_agent: targetAgent || null,
           },
           controller.signal,
@@ -93,6 +103,7 @@ export function ChatShell() {
           agent: res.selected_agent,
           routingReason: res.routing_reason,
           toolCalls: res.tool_calls_made,
+          authRequired: Boolean(res.auth_required),
         };
 
         updateConversation(threadId, (conv) => ({
@@ -126,7 +137,7 @@ export function ChatShell() {
         setBusy(false);
       }
     },
-    [activeId, busy, createConversation, targetAgent, updateConversation],
+    [activeId, busy, createConversation, targetAgent, updateConversation, userId],
   );
 
   function handleStop() {
@@ -146,7 +157,6 @@ export function ChatShell() {
     const priorUser = [...active.messages.slice(0, idx)].reverse().find((m) => m.role === "user");
     if (!priorUser) return;
 
-    // Remove the failed assistant message and the prior user turn so submitPrompt re-runs cleanly
     updateConversation(active.id, (conv) => ({
       ...conv,
       messages: conv.messages.filter(
@@ -165,10 +175,13 @@ export function ChatShell() {
         activeId={activeId}
         gatewayStatus={gatewayStatus}
         agentCount={agents.length}
+        githubAuth={githubAuth}
         open={sidebarOpen}
         onSelect={setActiveId}
         onNewChat={handleNewChat}
         onDelete={deleteConversation}
+        onConnectGitHub={connectGitHub}
+        onDisconnectGitHub={() => void disconnectGitHub()}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
@@ -193,6 +206,15 @@ export function ChatShell() {
           </button>
         </header>
 
+        {authNotice && (
+          <div className={styles.noticeBanner} role="status">
+            <span>{authNotice}</span>
+            <button type="button" onClick={dismissNotice} className={styles.noticeClose}>
+              Dismiss
+            </button>
+          </div>
+        )}
+
         <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
           {messages.length === 0 ? (
             <EmptyState agents={agents} onPickPrompt={(p) => void submitPrompt(p)} />
@@ -203,6 +225,7 @@ export function ChatShell() {
                   key={msg.id}
                   message={msg}
                   onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
+                  onConnectGitHub={msg.authRequired ? connectGitHub : undefined}
                 />
               ))}
               {busy && <ThinkingIndicator />}

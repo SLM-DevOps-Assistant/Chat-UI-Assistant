@@ -6,16 +6,16 @@ import styles from "./EmptyState.module.css";
 
 const STARTER_PROMPTS = [
   {
-    label: "Audit a Python repository",
-    prompt: "Review the code quality, error handling, and security posture of https://github.com/octocat/Hello-World",
+    label: "Full review + static analysis",
+    prompt: "Run static analysis, tests, and review code quality in https://github.com/octocat/Hello-World",
   },
   {
-    label: "Check architecture & bugs",
-    prompt: "Analyze https://github.com/kennethreitz/setup.py for maintainability issues and outdated patterns",
+    label: "Diagnose failing GitHub Actions",
+    prompt: "Inspect the latest GitHub Actions CI runs and diagnose any failures in https://github.com/owner/repo",
   },
   {
-    label: "Discover active capabilities",
-    prompt: "What tasks can this assistant currently perform?",
+    label: "Review a private repository",
+    prompt: "Analyze my private repository for security risks, complexity, and missing tests",
   },
 ];
 
@@ -31,8 +31,8 @@ export function EmptyState({ agents, onPickPrompt }: EmptyStateProps) {
         <p className={styles.eyebrow}>LangGraph Multi-Agent Gateway</p>
         <h1 className={styles.title}>Inspect repositories with specialist agents.</h1>
         <p className={styles.subtitle}>
-          Share a public GitHub repository URL or describe a software engineering task. The
-          supervisor routes your request to the right specialist agent automatically.
+          Share any public or OAuth-connected private GitHub repository URL. The analyst runs
+          multi-language static analysis, executes tests, and diagnoses GitHub Actions CI runs.
         </p>
 
         {agents.length > 0 && (

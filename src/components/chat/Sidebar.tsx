@@ -1,8 +1,8 @@
 "use client";
 
-import type { Conversation, GatewayStatus } from "@/lib/types";
+import type { Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
 import { cx } from "@/lib/utils";
-import { LogoMark, PlusIcon, TrashIcon } from "@/components/icons";
+import { GitHubIcon, LogoMark, LogOutIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import styles from "./Sidebar.module.css";
 
 interface SidebarProps {
@@ -10,10 +10,13 @@ interface SidebarProps {
   activeId: string | null;
   gatewayStatus: GatewayStatus;
   agentCount: number;
+  githubAuth: GitHubAuthStatus | null;
   open: boolean;
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
+  onConnectGitHub: () => void;
+  onDisconnectGitHub: () => void;
   onCloseMobile: () => void;
 }
 
@@ -22,10 +25,13 @@ export function Sidebar({
   activeId,
   gatewayStatus,
   agentCount,
+  githubAuth,
   open,
   onSelect,
   onNewChat,
   onDelete,
+  onConnectGitHub,
+  onDisconnectGitHub,
   onCloseMobile,
 }: SidebarProps) {
   return (
@@ -95,6 +101,43 @@ export function Sidebar({
             })
           )}
         </nav>
+
+        <div className={styles.authSection}>
+          {githubAuth?.connected ? (
+            <div className={styles.connectedRow}>
+              <div className={styles.connectedInfo}>
+                <GitHubIcon width={15} height={15} className={styles.ghIcon} />
+                <div className={styles.connectedText}>
+                  <span className={styles.connectedUser}>@{githubAuth.login}</span>
+                  <span className={styles.connectedSub}>Private repos enabled</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onDisconnectGitHub}
+                className={styles.disconnectBtn}
+                title="Disconnect GitHub"
+                aria-label="Disconnect GitHub"
+              >
+                <LogOutIcon width={14} height={14} />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onConnectGitHub}
+              className={styles.connectBtn}
+              title={
+                githubAuth?.oauth_configured === false
+                  ? "Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in agent_orchestrator/.env"
+                  : "Authorize GitHub to inspect private repositories"
+              }
+            >
+              <GitHubIcon width={15} height={15} />
+              <span>Connect GitHub</span>
+            </button>
+          )}
+        </div>
 
         <div className={styles.footer}>
           <span

@@ -1,6 +1,7 @@
 import type {
   AgentCatalogResponse,
   AgentInfo,
+  GitHubAuthStatus,
   OrchestrateRequest,
   OrchestrateResponse,
 } from "./types";
@@ -19,7 +20,6 @@ function extractErrorMessage(body: unknown, status: number): string {
   if (body && typeof body === "object" && "detail" in body) {
     const { detail } = body as { detail: unknown };
     if (typeof detail === "string") return detail;
-    // FastAPI validation errors: [{ msg, loc, ... }]
     if (Array.isArray(detail)) {
       return detail
         .map((item) => (item && typeof item === "object" && "msg" in item ? String(item.msg) : ""))
@@ -53,4 +53,22 @@ export async function fetchAgents(signal?: AbortSignal): Promise<AgentInfo[]> {
   const res = await fetch("/api/agents", { cache: "no-store", signal });
   const data = await parseResponse<AgentCatalogResponse>(res);
   return data.agents;
+}
+
+export async function fetchGitHubAuthStatus(
+  userId: string,
+  signal?: AbortSignal,
+): Promise<GitHubAuthStatus> {
+  const res = await fetch(`/api/auth/github/status?user_id=${encodeURIComponent(userId)}`, {
+    cache: "no-store",
+    signal,
+  });
+  return parseResponse<GitHubAuthStatus>(res);
+}
+
+export async function disconnectGitHub(userId: string): Promise<void> {
+  const res = await fetch(`/api/auth/github/disconnect?user_id=${encodeURIComponent(userId)}`, {
+    method: "POST",
+  });
+  await parseResponse<{ disconnected: boolean }>(res);
 }

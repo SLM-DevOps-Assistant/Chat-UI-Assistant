@@ -8,6 +8,7 @@ export interface ChatMessage {
   agent?: string;
   routingReason?: string;
   toolCalls?: number;
+  authRequired?: boolean;
   status?: "error";
 }
 
@@ -23,6 +24,7 @@ export interface Conversation {
 export interface OrchestrateRequest {
   thread_id: string;
   prompt: string;
+  user_id?: string;
   target_agent?: string | null;
   metadata?: Record<string, unknown>;
 }
@@ -34,6 +36,16 @@ export interface OrchestrateResponse {
   routing_reason: string;
   response: string;
   tool_calls_made: number;
+  auth_required?: boolean;
+  auth_url?: string | null;
+}
+
+export interface GitHubAuthStatus {
+  oauth_configured: boolean;
+  connected: boolean;
+  login: string | null;
+  avatar_url: string | null;
+  login_url: string;
 }
 
 export interface AgentInfo {
