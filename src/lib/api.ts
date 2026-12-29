@@ -1,6 +1,8 @@
 import type {
   AgentCatalogResponse,
   AgentInfo,
+  CommitDocRequest,
+  CommitDocResponse,
   GitHubAuthStatus,
   OrchestrateRequest,
   OrchestrateResponse,
@@ -71,4 +73,13 @@ export async function disconnectGitHub(userId: string): Promise<void> {
     method: "POST",
   });
   await parseResponse<{ disconnected: boolean }>(res);
+}
+
+export async function commitDocument(request: CommitDocRequest): Promise<CommitDocResponse> {
+  const res = await fetch("/api/docs/commit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
+  });
+  return parseResponse<CommitDocResponse>(res);
 }

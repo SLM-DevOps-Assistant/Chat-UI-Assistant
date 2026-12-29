@@ -5,7 +5,7 @@ import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { ApiError, sendChat } from "@/lib/api";
-import type { ChatMessage } from "@/lib/types";
+import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
 import { ChevronDownIcon, MenuIcon, PlusIcon } from "@/components/icons";
 import { Composer } from "./Composer";
@@ -104,6 +104,7 @@ export function ChatShell() {
           routingReason: res.routing_reason,
           toolCalls: res.tool_calls_made,
           authRequired: Boolean(res.auth_required),
+          artifacts: res.artifacts && res.artifacts.length > 0 ? res.artifacts : undefined,
         };
 
         updateConversation(threadId, (conv) => ({
@@ -166,6 +167,22 @@ export function ChatShell() {
     void submitPrompt(priorUser.content, active.id);
   }
 
+  function handleArtifactCommitted(messageId: string, updatedArtifact: DocumentArtifact) {
+    if (!active) return;
+    updateConversation(active.id, (conv) => ({
+      ...conv,
+      messages: conv.messages.map((m) => {
+        if (m.id !== messageId || !m.artifacts) return m;
+        return {
+          ...m,
+          artifacts: m.artifacts.map((art) =>
+            art.id === updatedArtifact.id ? updatedArtifact : art,
+          ),
+        };
+      }),
+    }));
+  }
+
   const messages = active?.messages ?? [];
 
   return (
@@ -224,8 +241,11 @@ export function ChatShell() {
                 <MessageItem
                   key={msg.id}
                   message={msg}
+                  userId={userId}
+                  githubConnected={Boolean(githubAuth?.connected)}
                   onRetry={msg.status === "error" ? () => handleRetry(msg.id) : undefined}
-                  onConnectGitHub={msg.authRequired ? connectGitHub : undefined}
+                  onConnectGitHub={connectGitHub}
+                  onArtifactCommitted={(art) => handleArtifactCommitted(msg.id, art)}
                 />
               ))}
               {busy && <ThinkingIndicator />}

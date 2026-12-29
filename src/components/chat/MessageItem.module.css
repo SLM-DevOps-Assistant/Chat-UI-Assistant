@@ -58,6 +58,12 @@
   padding: 2px 0;
 }
 
+.artifacts {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 .actions {
   display: flex;
   align-items: center;

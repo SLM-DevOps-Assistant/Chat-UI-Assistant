@@ -1,5 +1,18 @@
 export type Role = "user" | "assistant";
 
+export interface DocumentArtifact {
+  id: string;
+  filename: string;
+  content: string;
+  language: string;
+  owner?: string | null;
+  repo?: string | null;
+  branch: string;
+  committed: boolean;
+  commit_url?: string | null;
+  pr_url?: string | null;
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
@@ -9,6 +22,7 @@ export interface ChatMessage {
   routingReason?: string;
   toolCalls?: number;
   authRequired?: boolean;
+  artifacts?: DocumentArtifact[];
   status?: "error";
 }
 
@@ -38,6 +52,31 @@ export interface OrchestrateResponse {
   tool_calls_made: number;
   auth_required?: boolean;
   auth_url?: string | null;
+  artifacts?: DocumentArtifact[];
+}
+
+export interface CommitDocRequest {
+  user_id: string;
+  owner: string;
+  repo: string;
+  path: string;
+  content: string;
+  branch: string;
+  base_branch: string;
+  create_new_branch: boolean;
+  open_pr: boolean;
+  commit_message: string;
+}
+
+export interface CommitDocResponse {
+  committed: boolean;
+  owner: string;
+  repo: string;
+  path: string;
+  branch: string;
+  commit_url?: string | null;
+  pr_url?: string | null;
+  message: string;
 }
 
 export interface GitHubAuthStatus {
