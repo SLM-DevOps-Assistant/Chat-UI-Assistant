@@ -71,6 +71,11 @@ export async function logoutSession(): Promise<void> {
   await parseResponse<{ logged_out: boolean }>(res);
 }
 
+export async function logoutAllSessions(): Promise<void> {
+  const res = await fetch("/api/auth/logout-all", { method: "POST" });
+  await parseResponse<{ logged_out_all: boolean }>(res);
+}
+
 export async function fetchGitHubAuthStatus(
   userId?: string,
   signal?: AbortSignal,

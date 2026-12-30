@@ -7,6 +7,7 @@ import {
   fetchAuthSession,
   fetchGitHubAuthStatus,
   fetchGitLabAuthStatus,
+  logoutAllSessions,
   logoutSession,
 } from "@/lib/api";
 import type { AuthMode, GitHubAuthStatus, SessionUser } from "@/lib/types";
@@ -158,11 +159,35 @@ export function useGitHubAuth() {
     setGitlabAuth(null);
     if (authMode === "github") {
       setUserId("");
-      setNotice("Signed out.");
+      setNotice("Signed out of this device.");
     } else if (userId) {
       await refresh(userId);
     }
   }, [authMode, refresh, userId]);
+
+  const logoutAll = useCallback(async () => {
+    await logoutAllSessions();
+    setAuthenticated(false);
+    setSessionUser(null);
+    setAuth(null);
+    setGitlabAuth(null);
+    if (authMode === "github") {
+      setUserId("");
+      setNotice("Signed out across all devices.");
+    } else if (userId) {
+      await refresh(userId);
+    }
+  }, [authMode, refresh, userId]);
+
+  const handleSessionExpired = useCallback(() => {
+    if (authMode !== "github") return;
+    setAuthenticated(false);
+    setSessionUser(null);
+    setUserId("");
+    setAuth(null);
+    setGitlabAuth(null);
+    setNotice("Your session expired or was signed out. Please sign in again.");
+  }, [authMode]);
 
   const disconnect = useCallback(async () => {
     if (authMode === "github") {
@@ -219,6 +244,8 @@ export function useGitHubAuth() {
     connect,
     disconnect,
     logout,
+    logoutAll,
+    handleSessionExpired,
     connectGitLab,
     disconnectGitLab: disconnectGitLabAccount,
   };

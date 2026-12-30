@@ -33,6 +33,7 @@ interface SidebarProps {
   onConnectGitHub: () => void;
   onDisconnectGitHub: () => void;
   onLogout?: () => void;
+  onLogoutAll?: () => void;
   onConnectGitLab: () => void;
   onDisconnectGitLab: () => void;
   onToggleTheme: () => void;
@@ -55,6 +56,7 @@ export function Sidebar({
   onConnectGitHub,
   onDisconnectGitHub,
   onLogout,
+  onLogoutAll,
   onConnectGitLab,
   onDisconnectGitLab,
   onToggleTheme,
@@ -190,8 +192,8 @@ export function Sidebar({
                   type="button"
                   onClick={authMode === "github" && onLogout ? onLogout : onDisconnectGitHub}
                   className={styles.disconnectBtn}
-                  title={authMode === "github" ? "Sign out" : "Disconnect GitHub"}
-                  aria-label={authMode === "github" ? "Sign out" : "Disconnect GitHub"}
+                  title={authMode === "github" ? "Sign out of this device" : "Disconnect GitHub"}
+                  aria-label={authMode === "github" ? "Sign out of this device" : "Disconnect GitHub"}
                 >
                   <LogOutIcon width={14} height={14} />
                 </button>
@@ -209,6 +211,17 @@ export function Sidebar({
               >
                 <GitHubIcon width={15} height={15} />
                 <span>Connect GitHub</span>
+              </button>
+            )}
+
+            {authMode === "github" && onLogoutAll && (
+              <button
+                type="button"
+                onClick={onLogoutAll}
+                className={styles.subtleActionBtn}
+                title="Revoke all sessions across every device and disconnect OAuth tokens"
+              >
+                Sign out all devices
               </button>
             )}
 

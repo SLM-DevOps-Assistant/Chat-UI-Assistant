@@ -300,6 +300,25 @@
   background: var(--accent-soft);
 }
 
+.subtleActionBtn {
+  width: 100%;
+  height: 28px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition:
+    color 0.14s,
+    border-color 0.14s;
+}
+
+.subtleActionBtn:hover {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 .connectedRow {
   display: flex;
   align-items: center;

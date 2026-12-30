@@ -11,6 +11,7 @@ import {
   fetchGitHubAuthStatus,
   fetchGitLabAuthStatus,
   fetchThreads,
+  logoutAllSessions,
   logoutSession,
   sendChat,
 } from "./api";
@@ -134,7 +135,8 @@ describe("api client", () => {
     const session = await fetchAuthSession();
     expect(session.auth_mode).toBe("github");
     await logoutSession();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await logoutAllSessions();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("lists and deletes remote threads via /api/threads", async () => {

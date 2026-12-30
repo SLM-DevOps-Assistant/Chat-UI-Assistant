@@ -36,6 +36,8 @@ export function ChatShell() {
     connect: connectGitHub,
     disconnect: disconnectGitHub,
     logout,
+    logoutAll,
+    handleSessionExpired,
     connectGitLab,
     disconnectGitLab,
   } = useGitHubAuth();
@@ -135,6 +137,10 @@ export function ChatShell() {
         if (err instanceof DOMException && err.name === "AbortError") {
           return;
         }
+        if (err instanceof ApiError && err.status === 401 && authMode === "github") {
+          handleSessionExpired();
+          return;
+        }
         const detail =
           err instanceof ApiError
             ? err.message
@@ -158,7 +164,16 @@ export function ChatShell() {
         setBusy(false);
       }
     },
-    [activeId, busy, createConversation, targetAgent, updateConversation, userId],
+    [
+      activeId,
+      authMode,
+      busy,
+      createConversation,
+      handleSessionExpired,
+      targetAgent,
+      updateConversation,
+      userId,
+    ],
   );
 
   function handleStop() {
@@ -295,6 +310,7 @@ export function ChatShell() {
         onConnectGitHub={connectGitHub}
         onDisconnectGitHub={() => void disconnectGitHub()}
         onLogout={() => void logout()}
+        onLogoutAll={() => void logoutAll()}
         onConnectGitLab={connectGitLab}
         onDisconnectGitLab={() => void disconnectGitLab()}
         onToggleTheme={toggleTheme}
