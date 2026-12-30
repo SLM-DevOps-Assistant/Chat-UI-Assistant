@@ -20,7 +20,11 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-RUN addgroup -g 10001 -S nodejs && adduser -u 10001 -S nextjs -G nodejs
+# Patch Alpine OS packages and remove unused npm/corepack (eliminates node-tar CVEs at runtime)
+RUN apk update && apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+              /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+    && addgroup -g 10001 -S nodejs && adduser -u 10001 -S nextjs -G nodejs
 
 COPY --from=builder --chown=10001:10001 /app/public ./public
 COPY --from=builder --chown=10001:10001 /app/.next/standalone ./
