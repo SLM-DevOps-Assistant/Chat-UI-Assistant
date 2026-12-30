@@ -125,6 +125,22 @@ export interface GitHubAuthStatus {
   login_url: string;
 }
 
+export type AuthMode = "none" | "github";
+
+export interface SessionUser {
+  user_id: string;
+  login: string;
+  avatar_url: string | null;
+}
+
+export interface AuthSessionResponse {
+  auth_mode: AuthMode;
+  authenticated: boolean;
+  oauth_configured: boolean;
+  user: SessionUser | null;
+  login_url: string;
+}
+
 export interface AgentInfo {
   name: string;
   display_name: string;

@@ -8,7 +8,13 @@ import { useTheme } from "@/hooks/useTheme";
 import { ApiError, sendChat } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
-import { ChevronDownIcon, MenuIcon, PlusIcon } from "@/components/icons";
+import {
+  ChevronDownIcon,
+  GitHubIcon,
+  LogoMark,
+  MenuIcon,
+  PlusIcon,
+} from "@/components/icons";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
 import { MessageItem, ThinkingIndicator } from "./MessageItem";
@@ -16,6 +22,23 @@ import { Sidebar } from "./Sidebar";
 import styles from "./ChatShell.module.css";
 
 export function ChatShell() {
+  const { theme, toggleTheme } = useTheme();
+  const {
+    authMode,
+    authenticated,
+    sessionLoading,
+    sessionOAuthConfigured,
+    userId,
+    auth: githubAuth,
+    gitlabAuth,
+    notice: authNotice,
+    dismissNotice,
+    connect: connectGitHub,
+    disconnect: disconnectGitHub,
+    logout,
+    connectGitLab,
+    disconnectGitLab,
+  } = useGitHubAuth();
   const {
     conversations,
     active,
@@ -24,20 +47,8 @@ export function ChatShell() {
     createConversation,
     updateConversation,
     deleteConversation,
-  } = useConversations();
+  } = useConversations(authMode === "github" ? userId || "signed-out" : undefined);
   const { agents, status: gatewayStatus } = useAgents();
-  const { theme, toggleTheme } = useTheme();
-  const {
-    userId,
-    auth: githubAuth,
-    gitlabAuth,
-    notice: authNotice,
-    dismissNotice,
-    connect: connectGitHub,
-    disconnect: disconnectGitHub,
-    connectGitLab,
-    disconnectGitLab,
-  } = useGitHubAuth();
 
   const [draft, setDraft] = useState("");
   const [targetAgent, setTargetAgent] = useState("");
@@ -217,6 +228,52 @@ export function ChatShell() {
 
   const messages = active?.messages ?? [];
 
+  if (sessionLoading) {
+    return (
+      <div className={styles.authGate}>
+        <div className={styles.authCard}>
+          <span className={styles.authLogo}>
+            <LogoMark width={28} height={28} />
+          </span>
+          <h1 className={styles.authTitle}>DevOps Studio</h1>
+          <p className={styles.authSubtitle}>Checking session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (authMode === "github" && !authenticated) {
+    return (
+      <div className={styles.authGate}>
+        <div className={styles.authCard}>
+          <span className={styles.authLogo}>
+            <LogoMark width={28} height={28} />
+          </span>
+          <h1 className={styles.authTitle}>DevOps Studio</h1>
+          <p className={styles.authSubtitle}>
+            Sign in with GitHub to access the cloud agents and keep your threads and
+            repository tokens isolated to your account.
+          </p>
+          {authNotice && <div className={styles.authNotice}>{authNotice}</div>}
+          <button
+            type="button"
+            onClick={connectGitHub}
+            disabled={!sessionOAuthConfigured}
+            className={styles.authPrimaryBtn}
+          >
+            <GitHubIcon width={18} height={18} />
+            <span>Sign in with GitHub</span>
+          </button>
+          <p className={styles.authHint}>
+            {sessionOAuthConfigured
+              ? "Authorizes your GitHub identity and private repository access in one step."
+              : "GitHub OAuth credentials are missing on the orchestrator."}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={styles.layout}>
       <Sidebar
@@ -224,6 +281,7 @@ export function ChatShell() {
         activeId={activeId}
         gatewayStatus={gatewayStatus}
         agentCount={agents.length}
+        authMode={authMode}
         githubAuth={githubAuth}
         gitlabAuth={gitlabAuth}
         theme={theme}
@@ -233,6 +291,7 @@ export function ChatShell() {
         onDelete={deleteConversation}
         onConnectGitHub={connectGitHub}
         onDisconnectGitHub={() => void disconnectGitHub()}
+        onLogout={() => void logout()}
         onConnectGitLab={connectGitLab}
         onDisconnectGitLab={() => void disconnectGitLab()}
         onToggleTheme={toggleTheme}

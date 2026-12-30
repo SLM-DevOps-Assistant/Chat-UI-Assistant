@@ -16,5 +16,6 @@ export async function POST(request: Request) {
       body: JSON.stringify(body),
     },
     60_000,
+    request,
   );
 }

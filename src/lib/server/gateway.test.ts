@@ -44,4 +44,27 @@ describe("forwardToGateway", () => {
       detail: expect.stringContaining("too long"),
     });
   });
+
+  it("forwards incoming cookie header and relays set-cookie headers", async () => {
+    const upstreamHeaders = new Headers({
+      "content-type": "application/json",
+      "set-cookie": "slm_session=signed_val; HttpOnly; Path=/",
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ authenticated: true }), {
+        status: 200,
+        headers: upstreamHeaders,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const incoming = new Request("http://localhost:3000/api/auth/session", {
+      headers: { cookie: "slm_session=incoming_val" },
+    });
+    const res = await forwardToGateway("/api/v1/auth/session", { method: "GET" }, 5_000, incoming);
+
+    const calledInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(new Headers(calledInit.headers).get("cookie")).toBe("slm_session=incoming_val");
+    expect(res.headers.get("set-cookie")).toContain("slm_session=signed_val");
+  });
 });

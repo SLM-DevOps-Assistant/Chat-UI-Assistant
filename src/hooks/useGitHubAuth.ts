@@ -4,15 +4,17 @@ import { useCallback, useEffect, useState } from "react";
 import {
   disconnectGitHub,
   disconnectGitLab,
+  fetchAuthSession,
   fetchGitHubAuthStatus,
   fetchGitLabAuthStatus,
+  logoutSession,
 } from "@/lib/api";
-import type { GitHubAuthStatus } from "@/lib/types";
+import type { AuthMode, GitHubAuthStatus, SessionUser } from "@/lib/types";
 import { createId } from "@/lib/utils";
 
 const USER_ID_KEY = "devops-assistant:user-id:v1";
 
-function getOrCreateUserId(): string {
+function getOrCreateLocalUserId(): string {
   try {
     const existing = window.localStorage.getItem(USER_ID_KEY);
     if (existing && existing.trim()) return existing;
@@ -25,12 +27,17 @@ function getOrCreateUserId(): string {
 }
 
 export function useGitHubAuth() {
+  const [authMode, setAuthMode] = useState<AuthMode>("none");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [sessionOAuthConfigured, setSessionOAuthConfigured] = useState(true);
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
   const [userId, setUserId] = useState<string>("");
   const [auth, setAuth] = useState<GitHubAuthStatus | null>(null);
   const [gitlabAuth, setGitlabAuth] = useState<GitHubAuthStatus | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const refresh = useCallback(async (uid: string, signal?: AbortSignal) => {
+  const refresh = useCallback(async (uid?: string, signal?: AbortSignal) => {
     const [ghRes, glRes] = await Promise.allSettled([
       fetchGitHubAuthStatus(uid, signal),
       fetchGitLabAuthStatus(uid, signal),
@@ -46,9 +53,6 @@ export function useGitHubAuth() {
   }, []);
 
   useEffect(() => {
-    const uid = getOrCreateUserId();
-    setUserId(uid);
-
     const url = new URL(window.location.href);
     const ghOutcome = url.searchParams.get("github_auth");
     if (ghOutcome) {
@@ -89,37 +93,124 @@ export function useGitHubAuth() {
     }
 
     const controller = new AbortController();
-    void refresh(uid, controller.signal);
-    return () => controller.abort();
+    let active = true;
+
+    async function bootstrap() {
+      try {
+        const session = await fetchAuthSession(controller.signal);
+        if (!active) return;
+
+        setAuthMode(session.auth_mode);
+        setSessionOAuthConfigured(session.oauth_configured);
+
+        if (session.auth_mode === "github") {
+          setAuthenticated(session.authenticated);
+          setSessionUser(session.user);
+          const verifiedUid = session.user?.user_id ?? "";
+          setUserId(verifiedUid);
+          if (session.authenticated && verifiedUid) {
+            await refresh(undefined, controller.signal);
+          } else {
+            setAuth(null);
+            setGitlabAuth(null);
+          }
+        } else {
+          const localUid = getOrCreateLocalUserId();
+          setAuthenticated(true);
+          setSessionUser(null);
+          setUserId(localUid);
+          await refresh(localUid, controller.signal);
+        }
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError") && active) {
+          const localUid = getOrCreateLocalUserId();
+          setAuthMode("none");
+          setAuthenticated(true);
+          setUserId(localUid);
+          void refresh(localUid, controller.signal);
+        }
+      } finally {
+        if (active) setSessionLoading(false);
+      }
+    }
+
+    void bootstrap();
+    return () => {
+      active = false;
+      controller.abort();
+    };
   }, [refresh]);
 
   const connect = useCallback(() => {
+    if (authMode === "github") {
+      window.location.href = "/api/auth/github/login";
+      return;
+    }
     if (!userId) return;
     window.location.href = `/api/auth/github/login?user_id=${encodeURIComponent(userId)}`;
-  }, [userId]);
+  }, [authMode, userId]);
+
+  const logout = useCallback(async () => {
+    await logoutSession();
+    setAuthenticated(false);
+    setSessionUser(null);
+    setAuth(null);
+    setGitlabAuth(null);
+    if (authMode === "github") {
+      setUserId("");
+      setNotice("Signed out.");
+    } else if (userId) {
+      await refresh(userId);
+    }
+  }, [authMode, refresh, userId]);
 
   const disconnect = useCallback(async () => {
+    if (authMode === "github") {
+      await disconnectGitHub();
+      setAuthenticated(false);
+      setSessionUser(null);
+      setUserId("");
+      setAuth(null);
+      setGitlabAuth(null);
+      setNotice("Signed out and disconnected GitHub.");
+      return;
+    }
     if (!userId) return;
     await disconnectGitHub(userId);
     setNotice("Disconnected GitHub account.");
     await refresh(userId);
-  }, [refresh, userId]);
+  }, [authMode, refresh, userId]);
 
   const connectGitLab = useCallback(() => {
+    if (authMode === "github") {
+      window.location.href = "/api/auth/gitlab/login";
+      return;
+    }
     if (!userId) return;
     window.location.href = `/api/auth/gitlab/login?user_id=${encodeURIComponent(userId)}`;
-  }, [userId]);
+  }, [authMode, userId]);
 
   const disconnectGitLabAccount = useCallback(async () => {
+    if (authMode === "github") {
+      await disconnectGitLab();
+      setNotice("Disconnected GitLab account.");
+      await refresh();
+      return;
+    }
     if (!userId) return;
     await disconnectGitLab(userId);
     setNotice("Disconnected GitLab account.");
     await refresh(userId);
-  }, [refresh, userId]);
+  }, [authMode, refresh, userId]);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
 
   return {
+    authMode,
+    authenticated,
+    sessionLoading,
+    sessionOAuthConfigured,
+    sessionUser,
     userId,
     auth,
     gitlabAuth,
@@ -127,6 +218,7 @@ export function useGitHubAuth() {
     dismissNotice,
     connect,
     disconnect,
+    logout,
     connectGitLab,
     disconnectGitLab: disconnectGitLabAccount,
   };

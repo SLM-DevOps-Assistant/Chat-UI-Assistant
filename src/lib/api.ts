@@ -1,6 +1,7 @@
 import type {
   AgentCatalogResponse,
   AgentInfo,
+  AuthSessionResponse,
   CommitChangesRequest,
   CommitChangesResponse,
   CommitDocRequest,
@@ -59,37 +60,51 @@ export async function fetchAgents(signal?: AbortSignal): Promise<AgentInfo[]> {
   return data.agents;
 }
 
+export async function fetchAuthSession(signal?: AbortSignal): Promise<AuthSessionResponse> {
+  const res = await fetch("/api/auth/session", { cache: "no-store", signal });
+  return parseResponse<AuthSessionResponse>(res);
+}
+
+export async function logoutSession(): Promise<void> {
+  const res = await fetch("/api/auth/logout", { method: "POST" });
+  await parseResponse<{ logged_out: boolean }>(res);
+}
+
 export async function fetchGitHubAuthStatus(
-  userId: string,
+  userId?: string,
   signal?: AbortSignal,
 ): Promise<GitHubAuthStatus> {
-  const res = await fetch(`/api/auth/github/status?user_id=${encodeURIComponent(userId)}`, {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/auth/github/status${query}`, {
     cache: "no-store",
     signal,
   });
   return parseResponse<GitHubAuthStatus>(res);
 }
 
-export async function disconnectGitHub(userId: string): Promise<void> {
-  const res = await fetch(`/api/auth/github/disconnect?user_id=${encodeURIComponent(userId)}`, {
+export async function disconnectGitHub(userId?: string): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/auth/github/disconnect${query}`, {
     method: "POST",
   });
   await parseResponse<{ disconnected: boolean }>(res);
 }
 
 export async function fetchGitLabAuthStatus(
-  userId: string,
+  userId?: string,
   signal?: AbortSignal,
 ): Promise<GitHubAuthStatus> {
-  const res = await fetch(`/api/auth/gitlab/status?user_id=${encodeURIComponent(userId)}`, {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/auth/gitlab/status${query}`, {
     cache: "no-store",
     signal,
   });
   return parseResponse<GitHubAuthStatus>(res);
 }
 
-export async function disconnectGitLab(userId: string): Promise<void> {
-  const res = await fetch(`/api/auth/gitlab/disconnect?user_id=${encodeURIComponent(userId)}`, {
+export async function disconnectGitLab(userId?: string): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/auth/gitlab/disconnect${query}`, {
     method: "POST",
   });
   await parseResponse<{ disconnected: boolean }>(res);

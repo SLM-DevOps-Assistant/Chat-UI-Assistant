@@ -6,8 +6,10 @@ import {
   disconnectGitHub,
   disconnectGitLab,
   fetchAgents,
+  fetchAuthSession,
   fetchGitHubAuthStatus,
   fetchGitLabAuthStatus,
+  logoutSession,
   sendChat,
 } from "./api";
 
@@ -114,5 +116,22 @@ describe("api client", () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(6);
+  });
+
+  it("fetches auth session and calls logout endpoint", async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ auth_mode: "github", authenticated: true, logged_out: true }),
+          { status: 200 },
+        ),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const session = await fetchAuthSession();
+    expect(session.auth_mode).toBe("github");
+    await logoutSession();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

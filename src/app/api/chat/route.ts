@@ -17,9 +17,14 @@ export async function POST(request: Request) {
     );
   }
 
-  return forwardToGateway("/api/v1/chat", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return forwardToGateway(
+    "/api/v1/chat",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    undefined,
+    request,
+  );
 }

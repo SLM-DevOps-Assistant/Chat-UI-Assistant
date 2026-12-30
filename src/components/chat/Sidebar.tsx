@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ThemeMode } from "@/hooks/useTheme";
-import type { Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
+import type { AuthMode, Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
 import { cx, formatRelativeTime } from "@/lib/utils";
 import {
   GitHubIcon,
@@ -22,6 +22,7 @@ interface SidebarProps {
   activeId: string | null;
   gatewayStatus: GatewayStatus;
   agentCount: number;
+  authMode?: AuthMode;
   githubAuth: GitHubAuthStatus | null;
   gitlabAuth: GitHubAuthStatus | null;
   theme: ThemeMode;
@@ -31,6 +32,7 @@ interface SidebarProps {
   onDelete: (id: string) => void;
   onConnectGitHub: () => void;
   onDisconnectGitHub: () => void;
+  onLogout?: () => void;
   onConnectGitLab: () => void;
   onDisconnectGitLab: () => void;
   onToggleTheme: () => void;
@@ -42,6 +44,7 @@ export function Sidebar({
   activeId,
   gatewayStatus,
   agentCount,
+  authMode = "none",
   githubAuth,
   gitlabAuth,
   theme,
@@ -51,6 +54,7 @@ export function Sidebar({
   onDelete,
   onConnectGitHub,
   onDisconnectGitHub,
+  onLogout,
   onConnectGitLab,
   onDisconnectGitLab,
   onToggleTheme,
@@ -177,15 +181,17 @@ export function Sidebar({
                   <GitHubIcon width={15} height={15} className={styles.ghIcon} />
                   <div className={styles.connectedText}>
                     <span className={styles.connectedUser}>@{githubAuth.login}</span>
-                    <span className={styles.connectedSub}>GitHub connected</span>
+                    <span className={styles.connectedSub}>
+                      {authMode === "github" ? "Signed in · GitHub" : "GitHub connected"}
+                    </span>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={onDisconnectGitHub}
+                  onClick={authMode === "github" && onLogout ? onLogout : onDisconnectGitHub}
                   className={styles.disconnectBtn}
-                  title="Disconnect GitHub"
-                  aria-label="Disconnect GitHub"
+                  title={authMode === "github" ? "Sign out" : "Disconnect GitHub"}
+                  aria-label={authMode === "github" ? "Sign out" : "Disconnect GitHub"}
                 >
                   <LogOutIcon width={14} height={14} />
                 </button>
