@@ -141,6 +141,11 @@ export interface AuthSessionResponse {
   login_url: string;
 }
 
+export interface ThreadsListResponse {
+  enabled: boolean;
+  threads: Conversation[];
+}
+
 export interface AgentInfo {
   name: string;
   display_name: string;

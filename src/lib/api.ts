@@ -9,6 +9,7 @@ import type {
   GitHubAuthStatus,
   OrchestrateRequest,
   OrchestrateResponse,
+  ThreadsListResponse,
 } from "./types";
 
 export class ApiError extends Error {
@@ -117,6 +118,23 @@ export async function commitDocument(request: CommitDocRequest): Promise<CommitD
     body: JSON.stringify(request),
   });
   return parseResponse<CommitDocResponse>(res);
+}
+
+export async function fetchThreads(
+  userId?: string,
+  signal?: AbortSignal,
+): Promise<ThreadsListResponse> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/threads${query}`, { cache: "no-store", signal });
+  return parseResponse<ThreadsListResponse>(res);
+}
+
+export async function deleteRemoteThread(threadId: string, userId?: string): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/threads/${encodeURIComponent(threadId)}${query}`, {
+    method: "DELETE",
+  });
+  await parseResponse<{ deleted: boolean }>(res);
 }
 
 export async function commitChanges(

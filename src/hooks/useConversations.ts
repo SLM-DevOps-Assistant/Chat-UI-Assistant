@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { deleteRemoteThread, fetchThreads } from "@/lib/api";
 import type { Conversation } from "@/lib/types";
 import { createId } from "@/lib/utils";
 
@@ -20,21 +21,50 @@ function loadConversations(storageKey: string): Conversation[] {
   }
 }
 
+interface UseConversationsOptions {
+  scopeKey?: string;
+  remoteSync?: boolean;
+}
+
 /**
- * Conversation history persisted in localStorage, optionally scoped per authenticated user.
- * Each conversation id doubles as the LangGraph `thread_id`, so gateway memory follows the chat.
+ * Conversation history persisted in PostgreSQL when `remoteSync` + DB are enabled,
+ * falling back cleanly to browser `localStorage` for local open-dev mode.
  */
-export function useConversations(scopeKey?: string) {
+export function useConversations(options: UseConversationsOptions = {}) {
+  const { scopeKey, remoteSync = false } = options;
   const storageKey = storageKeyFor(scopeKey);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [remoteEnabled, setRemoteEnabled] = useState(false);
 
   useEffect(() => {
     setConversations(loadConversations(storageKey));
     setActiveId(null);
     setLoadedKey(storageKey);
-  }, [storageKey]);
+    setRemoteEnabled(false);
+
+    if (!remoteSync) return;
+
+    const controller = new AbortController();
+    let cancelled = false;
+    void fetchThreads(undefined, controller.signal)
+      .then((res) => {
+        if (cancelled) return;
+        setRemoteEnabled(Boolean(res.enabled));
+        if (res.enabled && Array.isArray(res.threads)) {
+          setConversations(res.threads);
+        }
+      })
+      .catch(() => {
+        /* Keep local cache if gateway is temporarily offline */
+      });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [remoteSync, storageKey]);
 
   useEffect(() => {
     if (loadedKey === storageKey) {
@@ -75,10 +105,16 @@ export function useConversations(scopeKey?: string) {
     [],
   );
 
-  const deleteConversation = useCallback((id: string) => {
-    setConversations((prev) => prev.filter((c) => c.id !== id));
-    setActiveId((current) => (current === id ? null : current));
-  }, []);
+  const deleteConversation = useCallback(
+    (id: string) => {
+      setConversations((prev) => prev.filter((c) => c.id !== id));
+      setActiveId((current) => (current === id ? null : current));
+      if (remoteEnabled) {
+        void deleteRemoteThread(id).catch(() => {});
+      }
+    },
+    [remoteEnabled],
+  );
 
   return {
     conversations: sorted,

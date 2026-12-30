@@ -47,7 +47,10 @@ export function ChatShell() {
     createConversation,
     updateConversation,
     deleteConversation,
-  } = useConversations(authMode === "github" ? userId || "signed-out" : undefined);
+  } = useConversations({
+    scopeKey: authMode === "github" ? userId || "signed-out" : undefined,
+    remoteSync: authMode === "github" && authenticated,
+  });
   const { agents, status: gatewayStatus } = useAgents();
 
   const [draft, setDraft] = useState("");

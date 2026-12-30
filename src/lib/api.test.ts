@@ -3,12 +3,14 @@ import {
   ApiError,
   commitChanges,
   commitDocument,
+  deleteRemoteThread,
   disconnectGitHub,
   disconnectGitLab,
   fetchAgents,
   fetchAuthSession,
   fetchGitHubAuthStatus,
   fetchGitLabAuthStatus,
+  fetchThreads,
   logoutSession,
   sendChat,
 } from "./api";
@@ -132,6 +134,20 @@ describe("api client", () => {
     const session = await fetchAuthSession();
     expect(session.auth_mode).toBe("github");
     await logoutSession();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("lists and deletes remote threads via /api/threads", async () => {
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ enabled: true, threads: [], deleted: true }), { status: 200 }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const threadsRes = await fetchThreads();
+    expect(threadsRes.enabled).toBe(true);
+    await deleteRemoteThread("t-1");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
