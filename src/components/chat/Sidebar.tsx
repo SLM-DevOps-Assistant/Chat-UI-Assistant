@@ -2,9 +2,11 @@
 
 import { useMemo, useState } from "react";
 import type { ThemeMode } from "@/hooks/useTheme";
-import type { AuthMode, Conversation, GitHubAuthStatus } from "@/lib/types";
+import type { AuthMode, Conversation, GitHubAuthStatus, Project } from "@/lib/types";
 import { cx, formatRelativeTime } from "@/lib/utils";
 import {
+  FolderIcon,
+  FolderPlusIcon,
   GitHubIcon,
   GitLabIcon,
   LogOutIcon,
@@ -19,6 +21,8 @@ import styles from "./Sidebar.module.css";
 interface SidebarProps {
   conversations: Conversation[];
   activeId: string | null;
+  projects: Project[];
+  activeProjectId: string | null;
   authMode?: AuthMode;
   githubAuth: GitHubAuthStatus | null;
   gitlabAuth: GitHubAuthStatus | null;
@@ -27,6 +31,9 @@ interface SidebarProps {
   onSelect: (id: string) => void;
   onNewChat: () => void;
   onDelete: (id: string) => void;
+  onSelectProject: (projectId: string) => void;
+  onNewProject: () => void;
+  onDeleteProject: (projectId: string) => void;
   onConnectGitHub: () => void;
   onDisconnectGitHub: () => void;
   onLogout?: () => void;
@@ -40,6 +47,8 @@ interface SidebarProps {
 export function Sidebar({
   conversations,
   activeId,
+  projects,
+  activeProjectId,
   authMode = "none",
   githubAuth,
   gitlabAuth,
@@ -48,6 +57,9 @@ export function Sidebar({
   onSelect,
   onNewChat,
   onDelete,
+  onSelectProject,
+  onNewProject,
+  onDeleteProject,
   onConnectGitHub,
   onDisconnectGitHub,
   onLogout,
@@ -58,6 +70,21 @@ export function Sidebar({
   onCloseMobile,
 }: SidebarProps) {
   const [filter, setFilter] = useState("");
+
+  const projectThreadCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of conversations) {
+      if (c.projectId) {
+        counts.set(c.projectId, (counts.get(c.projectId) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [conversations]);
+
+  const projectNames = useMemo(
+    () => new Map(projects.map((p) => [p.id, p.name])),
+    [projects],
+  );
 
   const filteredConversations = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -119,6 +146,79 @@ export function Sidebar({
         </div>
 
         <div className={styles.sectionLabel}>
+          <span>Projects</span>
+          <button
+            type="button"
+            className={styles.sectionActionBtn}
+            onClick={() => {
+              onNewProject();
+              onCloseMobile();
+            }}
+            title="New project"
+            aria-label="New project"
+          >
+            <FolderPlusIcon width={14} height={14} />
+          </button>
+        </div>
+        <div className={styles.projectList}>
+          {projects.length === 0 ? (
+            <button
+              type="button"
+              className={styles.emptyProjectBtn}
+              onClick={() => {
+                onNewProject();
+                onCloseMobile();
+              }}
+            >
+              <PlusIcon width={13} height={13} />
+              <span>Create a project</span>
+            </button>
+          ) : (
+            projects.map((proj) => {
+              const isSelected = proj.id === activeProjectId && activeId === null;
+              const isParentOfActive = proj.id === activeProjectId && activeId !== null;
+              const count = projectThreadCounts.get(proj.id) ?? 0;
+              return (
+                <div
+                  key={proj.id}
+                  className={cx(
+                    styles.item,
+                    isSelected && styles.active,
+                    isParentOfActive && styles.projectParent,
+                  )}
+                >
+                  <button
+                    type="button"
+                    className={styles.projectSelect}
+                    onClick={() => {
+                      onSelectProject(proj.id);
+                      onCloseMobile();
+                    }}
+                    title={proj.description || proj.name}
+                  >
+                    <FolderIcon width={14} height={14} className={styles.projectIcon} />
+                    <span className={styles.itemTitle}>{proj.name}</span>
+                    {count > 0 && <span className={styles.projectCount}>{count}</span>}
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.itemDelete}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteProject(proj.id);
+                    }}
+                    aria-label={`Delete project ${proj.name}`}
+                    title="Delete project"
+                  >
+                    <TrashIcon width={14} height={14} />
+                  </button>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className={styles.sectionLabel}>
           <span>Threads</span>
           {conversations.length > 0 && (
             <span className={styles.threadCount}>{conversations.length}</span>
@@ -134,6 +234,7 @@ export function Sidebar({
           ) : (
             filteredConversations.map((conv) => {
               const isActive = conv.id === activeId;
+              const projName = conv.projectId ? projectNames.get(conv.projectId) : undefined;
               return (
                 <div
                   key={conv.id}
@@ -149,7 +250,10 @@ export function Sidebar({
                     title={conv.title}
                   >
                     <span className={styles.itemTitle}>{conv.title}</span>
-                    <span className={styles.itemTime}>{formatRelativeTime(conv.updatedAt)}</span>
+                    <span className={styles.itemTime}>
+                      {projName ? `${projName} · ` : ""}
+                      {formatRelativeTime(conv.updatedAt)}
+                    </span>
                   </button>
                   <button
                     type="button"

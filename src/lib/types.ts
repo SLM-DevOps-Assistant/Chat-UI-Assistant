@@ -32,8 +32,50 @@ export interface ChatMessage {
   status?: "error";
 }
 
+export interface ProjectFile {
+  id: string;
+  filename: string;
+  content: string;
+  createdAt: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  customInstructions: string;
+  repoUrl?: string | null;
+  defaultBranch?: string | null;
+  files: ProjectFile[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface ProjectsListResponse {
+  enabled: boolean;
+  projects: Project[];
+}
+
+export interface CreateProjectRequest {
+  id?: string;
+  name: string;
+  description?: string;
+  custom_instructions?: string;
+  repo_url?: string | null;
+  default_branch?: string | null;
+}
+
+export interface UpdateProjectRequest {
+  name?: string;
+  description?: string;
+  custom_instructions?: string;
+  repo_url?: string | null;
+  default_branch?: string | null;
+}
+
 export interface Conversation {
   id: string;
+  projectId?: string;
   title: string;
   messages: ChatMessage[];
   createdAt: number;
@@ -46,6 +88,7 @@ export interface OrchestrateRequest {
   prompt: string;
   user_id?: string;
   target_agent?: string | null;
+  project_id?: string | null;
   metadata?: Record<string, unknown>;
 }
 

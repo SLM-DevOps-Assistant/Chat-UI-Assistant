@@ -6,10 +6,15 @@ import type {
   CommitChangesResponse,
   CommitDocRequest,
   CommitDocResponse,
+  CreateProjectRequest,
   GitHubAuthStatus,
   OrchestrateRequest,
   OrchestrateResponse,
+  Project,
+  ProjectFile,
+  ProjectsListResponse,
   ThreadsListResponse,
+  UpdateProjectRequest,
 } from "./types";
 
 export class ApiError extends Error {
@@ -247,4 +252,78 @@ export async function commitChanges(
     body: JSON.stringify(request),
   });
   return parseResponse<CommitChangesResponse>(res);
+}
+
+export async function fetchProjects(
+  userId?: string,
+  signal?: AbortSignal,
+): Promise<ProjectsListResponse> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects${query}`, { cache: "no-store", signal });
+  return parseResponse<ProjectsListResponse>(res);
+}
+
+export async function createRemoteProject(
+  payload: CreateProjectRequest,
+  userId?: string,
+): Promise<Project> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseResponse<{ project: Project }>(res);
+  return data.project;
+}
+
+export async function updateRemoteProject(
+  projectId: string,
+  payload: UpdateProjectRequest,
+  userId?: string,
+): Promise<Project> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}${query}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseResponse<{ project: Project }>(res);
+  return data.project;
+}
+
+export async function deleteRemoteProject(projectId: string, userId?: string): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}${query}`, {
+    method: "DELETE",
+  });
+  await parseResponse<{ deleted: boolean }>(res);
+}
+
+export async function addRemoteProjectFile(
+  projectId: string,
+  payload: { id?: string; filename: string; content: string },
+  userId?: string,
+): Promise<ProjectFile> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/files${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseResponse<{ file: ProjectFile }>(res);
+  return data.file;
+}
+
+export async function deleteRemoteProjectFile(
+  projectId: string,
+  fileId: string,
+  userId?: string,
+): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(
+    `/api/projects/${encodeURIComponent(projectId)}/files/${encodeURIComponent(fileId)}${query}`,
+    { method: "DELETE" },
+  );
+  await parseResponse<{ deleted: boolean }>(res);
 }

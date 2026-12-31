@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
+import { useProjects } from "@/hooks/useProjects";
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError, sendChatStream } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
 import {
+  ArrowLeftIcon,
   ChevronDownIcon,
+  FolderIcon,
   MenuIcon,
   PlusIcon,
 } from "@/components/icons";
@@ -17,6 +20,8 @@ import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
 import { LoginView } from "./LoginView";
 import { MessageItem } from "./MessageItem";
+import { ProjectModal } from "./ProjectModal";
+import { ProjectView } from "./ProjectView";
 import { Sidebar } from "./Sidebar";
 import styles from "./ChatShell.module.css";
 
@@ -48,7 +53,22 @@ export function ChatShell() {
     createConversation,
     updateConversation,
     deleteConversation,
+    detachProjectFromConversations,
   } = useConversations({
+    scopeKey: authMode === "github" ? userId || "signed-out" : undefined,
+    remoteSync: authMode === "github" && authenticated,
+  });
+  const {
+    projects,
+    activeProject,
+    activeProjectId,
+    setActiveProjectId,
+    createProject,
+    updateProject,
+    deleteProject,
+    addProjectFile,
+    deleteProjectFile,
+  } = useProjects({
     scopeKey: authMode === "github" ? userId || "signed-out" : undefined,
     remoteSync: authMode === "github" && authenticated,
   });
@@ -58,7 +78,19 @@ export function ChatShell() {
   const [targetAgent, setTargetAgent] = useState("");
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [projectModalOpen, setProjectModalOpen] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+
+  const currentProject = useMemo(() => {
+    const pid = active?.projectId ?? activeProjectId;
+    if (!pid) return null;
+    return projects.find((p) => p.id === pid) ?? null;
+  }, [active?.projectId, activeProjectId, projects]);
+
+  const projectThreads = useMemo(() => {
+    if (!activeProject) return [];
+    return conversations.filter((c) => c.projectId === activeProject.id);
+  }, [activeProject, conversations]);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -90,7 +122,14 @@ export function ChatShell() {
       const prompt = rawPrompt.trim();
       if (!prompt || busy) return;
 
-      const threadId = existingThreadId ?? activeId ?? createConversation();
+      const scopedProjectId = existingThreadId
+        ? (conversations.find((c) => c.id === existingThreadId)?.projectId ?? currentProject?.id)
+        : (active?.projectId ?? activeProjectId ?? undefined);
+      const scopedProject = scopedProjectId
+        ? (projects.find((p) => p.id === scopedProjectId) ?? null)
+        : null;
+
+      const threadId = existingThreadId ?? activeId ?? createConversation(scopedProject?.id);
       const userMessage: ChatMessage = {
         id: createId(),
         role: "user",
@@ -128,6 +167,23 @@ export function ChatShell() {
             prompt,
             user_id: userId || undefined,
             target_agent: targetAgent || null,
+            project_id: scopedProject?.id ?? null,
+            metadata: scopedProject
+              ? {
+                  project_context: {
+                    id: scopedProject.id,
+                    name: scopedProject.name,
+                    description: scopedProject.description,
+                    customInstructions: scopedProject.customInstructions,
+                    repoUrl: scopedProject.repoUrl ?? null,
+                    defaultBranch: scopedProject.defaultBranch ?? null,
+                    files: scopedProject.files.map((f) => ({
+                      filename: f.filename,
+                      content: f.content,
+                    })),
+                  },
+                }
+              : undefined,
           },
           {
             onStatus: (ev) => {
@@ -237,11 +293,16 @@ export function ChatShell() {
       }
     },
     [
+      active?.projectId,
       activeId,
+      activeProjectId,
       authMode,
       busy,
+      conversations,
       createConversation,
+      currentProject?.id,
       handleSessionExpired,
+      projects,
       targetAgent,
       updateConversation,
       userId,
@@ -255,8 +316,35 @@ export function ChatShell() {
   const handleNewChat = useCallback(() => {
     if (busy) abortRef.current?.abort();
     setActiveId(null);
+    setActiveProjectId(null);
     setDraft("");
-  }, [busy, setActiveId]);
+  }, [busy, setActiveId, setActiveProjectId]);
+
+  const handleSelectThread = useCallback(
+    (id: string) => {
+      setActiveId(id);
+      const found = conversations.find((c) => c.id === id);
+      setActiveProjectId(found?.projectId ?? null);
+    },
+    [conversations, setActiveId, setActiveProjectId],
+  );
+
+  const handleSelectProject = useCallback(
+    (projectId: string) => {
+      if (busy) abortRef.current?.abort();
+      setActiveProjectId(projectId);
+      setActiveId(null);
+    },
+    [busy, setActiveId, setActiveProjectId],
+  );
+
+  const handleDeleteProject = useCallback(
+    (projectId: string) => {
+      detachProjectFromConversations(projectId);
+      deleteProject(projectId);
+    },
+    [deleteProject, detachProjectFromConversations],
+  );
 
   useEffect(() => {
     function onKeyDown(e: globalThis.KeyboardEvent) {
@@ -347,14 +435,19 @@ export function ChatShell() {
       <Sidebar
         conversations={conversations}
         activeId={activeId}
+        projects={projects}
+        activeProjectId={activeProjectId}
         authMode={authMode}
         githubAuth={githubAuth}
         gitlabAuth={gitlabAuth}
         theme={theme}
         open={sidebarOpen}
-        onSelect={setActiveId}
+        onSelect={handleSelectThread}
         onNewChat={handleNewChat}
         onDelete={deleteConversation}
+        onSelectProject={handleSelectProject}
+        onNewProject={() => setProjectModalOpen(true)}
+        onDeleteProject={handleDeleteProject}
         onConnectGitHub={connectGitHub}
         onDisconnectGitHub={() => void disconnectGitHub()}
         onLogout={() => void logout()}
@@ -364,6 +457,16 @@ export function ChatShell() {
         onToggleTheme={toggleTheme}
         onCloseMobile={() => setSidebarOpen(false)}
       />
+
+      {projectModalOpen && (
+        <ProjectModal
+          onClose={() => setProjectModalOpen(false)}
+          onCreate={(input) => {
+            createProject(input);
+            setActiveId(null);
+          }}
+        />
+      )}
 
       <div className={styles.main}>
         <header className={styles.topbar}>
@@ -375,7 +478,9 @@ export function ChatShell() {
           >
             <MenuIcon width={18} height={18} />
           </button>
-          <span className={styles.topbarTitle}>{active?.title ?? "Bimo Code"}</span>
+          <span className={styles.topbarTitle}>
+            {active?.title ?? activeProject?.name ?? "Bimo Code"}
+          </span>
           <button
             type="button"
             className={styles.iconButton}
@@ -388,9 +493,23 @@ export function ChatShell() {
 
         {messages.length > 0 && (
           <header className={styles.desktopBar}>
-            <span className={styles.desktopTitle} title={active?.title}>
-              {active?.title ?? "Active Review"}
-            </span>
+            <div className={styles.desktopTitleGroup}>
+              {currentProject && (
+                <button
+                  type="button"
+                  className={styles.projectBreadcrumb}
+                  onClick={() => handleSelectProject(currentProject.id)}
+                  title={`Back to project: ${currentProject.name}`}
+                >
+                  <ArrowLeftIcon width={12} height={12} />
+                  <FolderIcon width={13} height={13} />
+                  <span>{currentProject.name}</span>
+                </button>
+              )}
+              <span className={styles.desktopTitle} title={active?.title}>
+                {active?.title ?? "Active Review"}
+              </span>
+            </div>
             <span className={styles.desktopMeta}>
               {messages.length} {messages.length === 1 ? "message" : "messages"}
             </span>
@@ -408,7 +527,20 @@ export function ChatShell() {
 
         <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
           {messages.length === 0 ? (
-            <EmptyState />
+            activeProject ? (
+              <ProjectView
+                project={activeProject}
+                threads={projectThreads}
+                onSelectThread={handleSelectThread}
+                onDeleteThread={deleteConversation}
+                onUpdateProject={updateProject}
+                onDeleteProject={handleDeleteProject}
+                onAddFile={addProjectFile}
+                onDeleteFile={deleteProjectFile}
+              />
+            ) : (
+              <EmptyState />
+            )
           ) : (
             <div className={styles.thread}>
               {messages.map((msg, idx) => {

@@ -82,10 +82,11 @@ export function useConversations(options: UseConversationsOptions = {}) {
     [conversations, activeId],
   );
 
-  const createConversation = useCallback((): string => {
+  const createConversation = useCallback((projectId?: string): string => {
     const now = Date.now();
     const conversation: Conversation = {
       id: createId(),
+      projectId,
       title: "New chat",
       messages: [],
       createdAt: now,
@@ -94,6 +95,12 @@ export function useConversations(options: UseConversationsOptions = {}) {
     setConversations((prev) => [conversation, ...prev]);
     setActiveId(conversation.id);
     return conversation.id;
+  }, []);
+
+  const detachProjectFromConversations = useCallback((projectId: string) => {
+    setConversations((prev) =>
+      prev.map((c) => (c.projectId === projectId ? { ...c, projectId: undefined } : c)),
+    );
   }, []);
 
   const updateConversation = useCallback(
@@ -124,5 +131,6 @@ export function useConversations(options: UseConversationsOptions = {}) {
     createConversation,
     updateConversation,
     deleteConversation,
+    detachProjectFromConversations,
   };
 }
