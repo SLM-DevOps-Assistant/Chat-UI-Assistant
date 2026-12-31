@@ -96,39 +96,15 @@ describe("Composer", () => {
 });
 
 describe("EmptyState", () => {
-  it("toggles agent filter pills, shows connected toolchain, and triggers starter prompts", () => {
-    const onSelectAgent = vi.fn();
-    const onPickPrompt = vi.fn();
-    const onConnectGitLab = vi.fn();
+  it("renders the headline quote and sliding colorful tool logos", () => {
+    render(<EmptyState />);
 
-    render(
-      <EmptyState
-        agents={MOCK_AGENTS}
-        targetAgent="devops_agent"
-        githubConnected={true}
-        gitlabConnected={false}
-        onSelectAgent={onSelectAgent}
-        onPickPrompt={onPickPrompt}
-        onConnectGitHub={vi.fn()}
-        onConnectGitLab={onConnectGitLab}
-      />,
-    );
-
-    const selectedPill = screen.getByRole("button", { name: "DevOps Agent" });
-    expect(selectedPill).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(selectedPill);
-    expect(onSelectAgent).toHaveBeenCalledWith("");
-
-    fireEvent.click(screen.getByRole("button", { name: "Code Analyst" }));
-    expect(onSelectAgent).toHaveBeenCalledWith("code_analyst");
-
-    expect(screen.getByText("GitHub Actions")).toBeInTheDocument();
-    expect(screen.getByText("GitLab CI/CD")).toBeInTheDocument();
-    expect(screen.getByText("Semgrep")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Connect GitLab" }));
-    expect(onConnectGitLab).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByText("Containerize & add CI pipeline"));
-    expect(onPickPrompt).toHaveBeenCalledWith(expect.stringContaining("Dockerfile"));
+    expect(screen.getByText("Code, debug, test, and ship.")).toBeInTheDocument();
+    expect(screen.getAllByText("GitHub").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("GitHub Actions").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("GitLab").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("GitLab CI/CD").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Semgrep").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Docker Hub").length).toBeGreaterThanOrEqual(1);
   });
 });

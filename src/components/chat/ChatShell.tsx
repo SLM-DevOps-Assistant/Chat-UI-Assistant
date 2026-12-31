@@ -433,16 +433,7 @@ export function ChatShell() {
 
         <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
           {messages.length === 0 ? (
-            <EmptyState
-              agents={agents}
-              targetAgent={targetAgent}
-              githubConnected={Boolean(githubAuth?.connected)}
-              gitlabConnected={Boolean(gitlabAuth?.connected)}
-              onSelectAgent={setTargetAgent}
-              onPickPrompt={(p) => void submitPrompt(p)}
-              onConnectGitHub={connectGitHub}
-              onConnectGitLab={connectGitLab}
-            />
+            <EmptyState />
           ) : (
             <div className={styles.thread}>
               {messages.map((msg, idx) => {
