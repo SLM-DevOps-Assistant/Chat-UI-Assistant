@@ -96,16 +96,21 @@ describe("Composer", () => {
 });
 
 describe("EmptyState", () => {
-  it("toggles agent filter pills and triggers starter prompts", () => {
+  it("toggles agent filter pills, shows connected toolchain, and triggers starter prompts", () => {
     const onSelectAgent = vi.fn();
     const onPickPrompt = vi.fn();
+    const onConnectGitLab = vi.fn();
 
     render(
       <EmptyState
         agents={MOCK_AGENTS}
         targetAgent="devops_agent"
+        githubConnected={true}
+        gitlabConnected={false}
         onSelectAgent={onSelectAgent}
         onPickPrompt={onPickPrompt}
+        onConnectGitHub={vi.fn()}
+        onConnectGitLab={onConnectGitLab}
       />,
     );
 
@@ -116,6 +121,12 @@ describe("EmptyState", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Code Analyst" }));
     expect(onSelectAgent).toHaveBeenCalledWith("code_analyst");
+
+    expect(screen.getByText("GitHub Actions")).toBeInTheDocument();
+    expect(screen.getByText("GitLab CI/CD")).toBeInTheDocument();
+    expect(screen.getByText("Semgrep")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect GitLab" }));
+    expect(onConnectGitLab).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByText("Containerize & add CI pipeline"));
     expect(onPickPrompt).toHaveBeenCalledWith(expect.stringContaining("Dockerfile"));

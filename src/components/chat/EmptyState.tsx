@@ -1,9 +1,45 @@
 "use client";
 
+import type { ComponentType, SVGProps } from "react";
 import type { AgentInfo } from "@/lib/types";
 import { cx } from "@/lib/utils";
-import { ArrowRightIcon } from "@/components/icons";
+import {
+  ArrowRightIcon,
+  CheckIcon,
+  ContainerIcon,
+  FileCheckIcon,
+  FlaskIcon,
+  GaugeIcon,
+  GitHubIcon,
+  GitLabIcon,
+  LayersIcon,
+  ShieldIcon,
+  SlidersIcon,
+  TerminalIcon,
+  WorkflowIcon,
+} from "@/components/icons";
 import styles from "./EmptyState.module.css";
+
+interface ToolchainItem {
+  name: string;
+  role: string;
+  Icon: ComponentType<SVGProps<SVGSVGElement>>;
+}
+
+const TOOLCHAIN: ToolchainItem[] = [
+  { name: "GitHub", role: "Repos, PRs & issues", Icon: GitHubIcon },
+  { name: "GitHub Actions", role: "Runs & log triage", Icon: WorkflowIcon },
+  { name: "GitLab", role: "Projects, MRs & issues", Icon: GitLabIcon },
+  { name: "GitLab CI/CD", role: "Pipelines & job logs", Icon: TerminalIcon },
+  { name: "Docker Hub", role: "Image tags & digests", Icon: ContainerIcon },
+  { name: "Semgrep", role: "Multi-language SAST", Icon: ShieldIcon },
+  { name: "Ruff", role: "Python linting", Icon: SlidersIcon },
+  { name: "Lizard", role: "Complexity metrics", Icon: GaugeIcon },
+  { name: "Pytest", role: "Tests & coverage", Icon: FlaskIcon },
+  { name: "Maven / Gradle", role: "JUnit & JaCoCo", Icon: LayersIcon },
+  { name: "Hadolint", role: "Dockerfile lint", Icon: ContainerIcon },
+  { name: "Actionlint", role: "CI YAML validation", Icon: FileCheckIcon },
+];
 
 const STARTER_PROMPTS = [
   {
@@ -35,25 +71,33 @@ const STARTER_PROMPTS = [
 interface EmptyStateProps {
   agents: AgentInfo[];
   targetAgent: string;
+  githubConnected?: boolean;
+  gitlabConnected?: boolean;
   onSelectAgent: (agentName: string) => void;
   onPickPrompt: (prompt: string) => void;
+  onConnectGitHub?: () => void;
+  onConnectGitLab?: () => void;
 }
 
 export function EmptyState({
   agents,
   targetAgent,
+  githubConnected = false,
+  gitlabConnected = false,
   onSelectAgent,
   onPickPrompt,
+  onConnectGitHub,
+  onConnectGitLab,
 }: EmptyStateProps) {
   return (
     <div className={styles.wrap}>
       <div className={styles.hero}>
         <p className={styles.eyebrow}>LangGraph Multi-Agent Gateway</p>
-        <h1 className={styles.title}>Inspect, test, ship, and document repositories.</h1>
+        <h1 className={styles.title}>Connect your stack. Code, debug, test, and ship.</h1>
         <p className={styles.subtitle}>
-          Point to any public or OAuth-connected GitHub or GitLab repository. Specialist agents run
-          SAST &amp; complexity checks, debug tests in an isolated sandbox, validate Docker/CI/K8s
-          configs, and stage verified files for one-click PR or MR commits.
+          Connect your GitHub or GitLab repositories to run SAST scans, diagnose failing CI runs,
+          execute and debug tests in an isolated sandbox, and stage verified PRs or MRs — all from
+          one workspace.
         </p>
 
         {agents.length > 0 && (
@@ -76,6 +120,70 @@ export function EmptyState({
           </div>
         )}
       </div>
+
+      <section className={styles.toolchain} aria-label="Connected tools and platforms">
+        <div className={styles.toolchainHeader}>
+          <div className={styles.toolchainCopy}>
+            <span className={styles.toolchainEyebrow}>Connected Toolchain</span>
+            <p className={styles.toolchainSubtitle}>
+              Connect your app with these platforms and sandbox analyzers to start coding,
+              debugging, and testing right away.
+            </p>
+          </div>
+          {(onConnectGitHub || onConnectGitLab) && (
+            <div className={styles.providerActions}>
+              {onConnectGitHub &&
+                (githubConnected ? (
+                  <span className={styles.providerConnected}>
+                    <GitHubIcon width={13} height={13} />
+                    <span>GitHub</span>
+                    <CheckIcon width={12} height={12} />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.providerBtn}
+                    onClick={onConnectGitHub}
+                  >
+                    <GitHubIcon width={13} height={13} />
+                    <span>Connect GitHub</span>
+                  </button>
+                ))}
+              {onConnectGitLab &&
+                (gitlabConnected ? (
+                  <span className={styles.providerConnected}>
+                    <GitLabIcon width={13} height={13} />
+                    <span>GitLab</span>
+                    <CheckIcon width={12} height={12} />
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className={styles.providerBtn}
+                    onClick={onConnectGitLab}
+                  >
+                    <GitLabIcon width={13} height={13} />
+                    <span>Connect GitLab</span>
+                  </button>
+                ))}
+            </div>
+          )}
+        </div>
+
+        <ul className={styles.toolGrid}>
+          {TOOLCHAIN.map(({ name, role, Icon }) => (
+            <li key={name} className={styles.toolTile}>
+              <span className={styles.toolIcon}>
+                <Icon width={15} height={15} />
+              </span>
+              <span className={styles.toolMeta}>
+                <span className={styles.toolName}>{name}</span>
+                <span className={styles.toolRole}>{role}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className={styles.prompts}>
         {STARTER_PROMPTS.map((item) => (

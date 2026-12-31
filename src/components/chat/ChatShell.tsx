@@ -436,8 +436,12 @@ export function ChatShell() {
             <EmptyState
               agents={agents}
               targetAgent={targetAgent}
+              githubConnected={Boolean(githubAuth?.connected)}
+              gitlabConnected={Boolean(gitlabAuth?.connected)}
               onSelectAgent={setTargetAgent}
               onPickPrompt={(p) => void submitPrompt(p)}
+              onConnectGitHub={connectGitHub}
+              onConnectGitLab={connectGitLab}
             />
           ) : (
             <div className={styles.thread}>
