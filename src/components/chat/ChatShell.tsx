@@ -10,13 +10,12 @@ import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
 import {
   ChevronDownIcon,
-  GitHubIcon,
-  LogoMark,
   MenuIcon,
   PlusIcon,
 } from "@/components/icons";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
+import { LoginView } from "./LoginView";
 import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
 import styles from "./ChatShell.module.css";
@@ -53,7 +52,7 @@ export function ChatShell() {
     scopeKey: authMode === "github" ? userId || "signed-out" : undefined,
     remoteSync: authMode === "github" && authenticated,
   });
-  const { agents, status: gatewayStatus } = useAgents();
+  const { agents } = useAgents();
 
   const [draft, setDraft] = useState("");
   const [targetAgent, setTargetAgent] = useState("");
@@ -324,9 +323,9 @@ export function ChatShell() {
       <div className={styles.authGate}>
         <div className={styles.authCard}>
           <span className={styles.authLogo}>
-            <LogoMark width={28} height={28} />
+            <img src="/bimo-logo.png" alt="Bimo Code" style={{ height: 64, width: "auto" }} />
           </span>
-          <h1 className={styles.authTitle}>DevOps Studio</h1>
+          <h1 className={styles.authTitle}>Bimo Code</h1>
           <p className={styles.authSubtitle}>Checking session…</p>
         </div>
       </div>
@@ -335,33 +334,11 @@ export function ChatShell() {
 
   if (authMode === "github" && !authenticated) {
     return (
-      <div className={styles.authGate}>
-        <div className={styles.authCard}>
-          <span className={styles.authLogo}>
-            <LogoMark width={28} height={28} />
-          </span>
-          <h1 className={styles.authTitle}>DevOps Studio</h1>
-          <p className={styles.authSubtitle}>
-            Sign in with GitHub to access the cloud agents and keep your threads and
-            repository tokens isolated to your account.
-          </p>
-          {authNotice && <div className={styles.authNotice}>{authNotice}</div>}
-          <button
-            type="button"
-            onClick={connectGitHub}
-            disabled={!sessionOAuthConfigured}
-            className={styles.authPrimaryBtn}
-          >
-            <GitHubIcon width={18} height={18} />
-            <span>Sign in with GitHub</span>
-          </button>
-          <p className={styles.authHint}>
-            {sessionOAuthConfigured
-              ? "Authorizes your GitHub identity and private repository access in one step."
-              : "GitHub OAuth credentials are missing on the orchestrator."}
-          </p>
-        </div>
-      </div>
+      <LoginView
+        oauthConfigured={sessionOAuthConfigured}
+        authNotice={authNotice}
+        onConnectGitHub={connectGitHub}
+      />
     );
   }
 
@@ -370,8 +347,6 @@ export function ChatShell() {
       <Sidebar
         conversations={conversations}
         activeId={activeId}
-        gatewayStatus={gatewayStatus}
-        agentCount={agents.length}
         authMode={authMode}
         githubAuth={githubAuth}
         gitlabAuth={gitlabAuth}
@@ -400,7 +375,7 @@ export function ChatShell() {
           >
             <MenuIcon width={18} height={18} />
           </button>
-          <span className={styles.topbarTitle}>{active?.title ?? "DevOps Studio"}</span>
+          <span className={styles.topbarTitle}>{active?.title ?? "Bimo Code"}</span>
           <button
             type="button"
             className={styles.iconButton}

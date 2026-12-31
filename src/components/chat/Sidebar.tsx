@@ -2,12 +2,11 @@
 
 import { useMemo, useState } from "react";
 import type { ThemeMode } from "@/hooks/useTheme";
-import type { AuthMode, Conversation, GatewayStatus, GitHubAuthStatus } from "@/lib/types";
+import type { AuthMode, Conversation, GitHubAuthStatus } from "@/lib/types";
 import { cx, formatRelativeTime } from "@/lib/utils";
 import {
   GitHubIcon,
   GitLabIcon,
-  LogoMark,
   LogOutIcon,
   MoonIcon,
   PlusIcon,
@@ -20,8 +19,6 @@ import styles from "./Sidebar.module.css";
 interface SidebarProps {
   conversations: Conversation[];
   activeId: string | null;
-  gatewayStatus: GatewayStatus;
-  agentCount: number;
   authMode?: AuthMode;
   githubAuth: GitHubAuthStatus | null;
   gitlabAuth: GitHubAuthStatus | null;
@@ -43,8 +40,6 @@ interface SidebarProps {
 export function Sidebar({
   conversations,
   activeId,
-  gatewayStatus,
-  agentCount,
   authMode = "none",
   githubAuth,
   gitlabAuth,
@@ -78,11 +73,11 @@ export function Sidebar({
           <div className={styles.brandRow}>
             <div className={styles.brand}>
               <span className={styles.logo}>
-                <LogoMark width={24} height={24} />
+                <img src="/bimo-logo.png" alt="Bimo Code" className={styles.logoImg} />
               </span>
               <div className={styles.brandText}>
-                <span className={styles.brandName}>DevOps Studio</span>
-                <span className={styles.brandSub}>SLM Gateway</span>
+                <span className={styles.brandName}>Bimo Code</span>
+                <span className={styles.brandSub}>Your coding assistant</span>
               </div>
             </div>
             <button
@@ -260,21 +255,6 @@ export function Sidebar({
               </button>
             )}
           </div>
-        </div>
-
-        <div className={styles.footer}>
-          <span
-            className={cx(
-              styles.statusText,
-              gatewayStatus === "online" && styles.statusOnline,
-              gatewayStatus === "offline" && styles.statusOffline,
-            )}
-          >
-            {gatewayStatus === "loading" && "Connecting to gateway…"}
-            {gatewayStatus === "online" &&
-              `Gateway online · ${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}
-            {gatewayStatus === "offline" && "Gateway offline"}
-          </span>
         </div>
       </aside>
     </>

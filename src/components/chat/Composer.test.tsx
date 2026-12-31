@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { AgentInfo } from "@/lib/types";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
+import { LoginView } from "./LoginView";
 
 const MOCK_AGENTS: AgentInfo[] = [
   {
@@ -106,5 +107,22 @@ describe("EmptyState", () => {
     expect(screen.getAllByText("GitLab CI/CD").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Semgrep").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Docker Hub").length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("LoginView", () => {
+  it("renders GitHub sign-in, disabled GitLab sign-in, and tool marquee", () => {
+    const onConnectGitHub = vi.fn();
+    render(<LoginView oauthConfigured={true} onConnectGitHub={onConnectGitHub} />);
+
+    expect(screen.getByText("Bimo Code")).toBeInTheDocument();
+    const ghBtn = screen.getByRole("button", { name: /Continue with GitHub/i });
+    expect(ghBtn).toBeEnabled();
+    fireEvent.click(ghBtn);
+    expect(onConnectGitHub).toHaveBeenCalledTimes(1);
+
+    const glBtn = screen.getByRole("button", { name: /Continue with GitLab/i });
+    expect(glBtn).toBeDisabled();
+    expect(screen.getAllByText("Semgrep").length).toBeGreaterThanOrEqual(1);
   });
 });

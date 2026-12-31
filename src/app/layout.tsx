@@ -25,9 +25,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DevOps Studio — SLM Engineering Assistant",
+  title: "Bimo Code — Your Coding Assistant",
   description:
-    "Multi-agent software engineering workspace for code review, test generation, documentation, and DevOps CI/CD.",
+    "Bimo Code is your multi-agent coding assistant for code review, debugging, test generation, documentation, and DevOps CI/CD.",
 };
 
 export const viewport: Viewport = {
