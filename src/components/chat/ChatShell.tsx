@@ -5,9 +5,10 @@ import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { useProjects } from "@/hooks/useProjects";
+import { useSecurityScanner } from "@/hooks/useSecurityScanner";
 import { useTheme } from "@/hooks/useTheme";
 import { ApiError, sendChatStream } from "@/lib/api";
-import type { ChatMessage, DocumentArtifact } from "@/lib/types";
+import type { ChatMessage, DocumentArtifact, MonitoredRepo, SecurityFinding } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
 import {
   ArrowLeftIcon,
@@ -22,6 +23,7 @@ import { LoginView } from "./LoginView";
 import { MessageItem } from "./MessageItem";
 import { ProjectModal } from "./ProjectModal";
 import { ProjectView } from "./ProjectView";
+import { SecurityScannerView } from "./SecurityScannerView";
 import { Sidebar } from "./Sidebar";
 import styles from "./ChatShell.module.css";
 
@@ -79,7 +81,13 @@ export function ChatShell() {
   const [busy, setBusy] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [projectModalOpen, setProjectModalOpen] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+
+  const scanner = useSecurityScanner({
+    userId: userId || undefined,
+    active: scannerOpen,
+  });
 
   const currentProject = useMemo(() => {
     const pid = active?.projectId ?? activeProjectId;
@@ -315,6 +323,7 @@ export function ChatShell() {
 
   const handleNewChat = useCallback(() => {
     if (busy) abortRef.current?.abort();
+    setScannerOpen(false);
     setActiveId(null);
     setActiveProjectId(null);
     setDraft("");
@@ -322,6 +331,7 @@ export function ChatShell() {
 
   const handleSelectThread = useCallback(
     (id: string) => {
+      setScannerOpen(false);
       setActiveId(id);
       const found = conversations.find((c) => c.id === id);
       setActiveProjectId(found?.projectId ?? null);
@@ -332,10 +342,33 @@ export function ChatShell() {
   const handleSelectProject = useCallback(
     (projectId: string) => {
       if (busy) abortRef.current?.abort();
+      setScannerOpen(false);
       setActiveProjectId(projectId);
       setActiveId(null);
     },
     [busy, setActiveId, setActiveProjectId],
+  );
+
+  const handleOpenScanner = useCallback(() => {
+    if (busy) abortRef.current?.abort();
+    setScannerOpen(true);
+    setActiveId(null);
+    setActiveProjectId(null);
+  }, [busy, setActiveId, setActiveProjectId]);
+
+  const handleAskAgentToFix = useCallback(
+    (repo: MonitoredRepo, finding: SecurityFinding) => {
+      setScannerOpen(false);
+      setActiveId(null);
+      setActiveProjectId(null);
+      const pkgPart = finding.package
+        ? ` in package ${finding.package}${finding.installed_version ? ` (${finding.installed_version})` : ""}${finding.fixed_version ? `, fixed in ${finding.fixed_version}` : ""}`
+        : "";
+      const targetPart = finding.target ? ` (${finding.target})` : "";
+      const prompt = `Fix the ${finding.severity} security issue ${finding.rule_id}${pkgPart}${targetPart} in ${repo.repo_url} (branch: ${repo.branch}). Issue: ${finding.title || finding.description || finding.rule_id}`;
+      setDraft(prompt);
+    },
+    [setActiveId, setActiveProjectId],
   );
 
   const handleDeleteProject = useCallback(
@@ -437,6 +470,8 @@ export function ChatShell() {
         activeId={activeId}
         projects={projects}
         activeProjectId={activeProjectId}
+        scannerActive={scannerOpen}
+        scannerAlertCount={scanner.totalAlerts}
         authMode={authMode}
         githubAuth={githubAuth}
         gitlabAuth={gitlabAuth}
@@ -448,6 +483,7 @@ export function ChatShell() {
         onSelectProject={handleSelectProject}
         onNewProject={() => setProjectModalOpen(true)}
         onDeleteProject={handleDeleteProject}
+        onOpenScanner={handleOpenScanner}
         onConnectGitHub={connectGitHub}
         onDisconnectGitHub={() => void disconnectGitHub()}
         onLogout={() => void logout()}
@@ -479,7 +515,9 @@ export function ChatShell() {
             <MenuIcon width={18} height={18} />
           </button>
           <span className={styles.topbarTitle}>
-            {active?.title ?? activeProject?.name ?? "Bimo Code"}
+            {scannerOpen
+              ? "Security Scanner"
+              : (active?.title ?? activeProject?.name ?? "Bimo Code")}
           </span>
           <button
             type="button"
@@ -526,7 +564,24 @@ export function ChatShell() {
         )}
 
         <div ref={scrollerRef} onScroll={handleScroll} className={styles.scroller}>
-          {messages.length === 0 ? (
+          {scannerOpen ? (
+            <SecurityScannerView
+              dbEnabled={scanner.dbEnabled}
+              repos={scanner.repos}
+              selectedRepo={scanner.selectedRepo}
+              scanDetail={scanner.scanDetail}
+              loadingRepos={scanner.loadingRepos}
+              loadingScan={scanner.loadingScan}
+              scanningRepoId={scanner.scanningRepoId}
+              error={scanner.error}
+              onSelectRepo={scanner.setSelectedRepoId}
+              onAttachRepo={scanner.attachRepo}
+              onScanNow={scanner.scanRepoNow}
+              onToggleEnabled={scanner.toggleRepoEnabled}
+              onDeleteRepo={scanner.removeRepo}
+              onAskAgentToFix={handleAskAgentToFix}
+            />
+          ) : messages.length === 0 ? (
             activeProject ? (
               <ProjectView
                 project={activeProject}
@@ -580,17 +635,19 @@ export function ChatShell() {
           </button>
         )}
 
-        <Composer
-          value={draft}
-          agents={agents}
-          targetAgent={targetAgent}
-          busy={busy}
-          focusKey={activeId}
-          onChange={setDraft}
-          onTargetAgentChange={setTargetAgent}
-          onSubmit={() => void submitPrompt(draft)}
-          onStop={handleStop}
-        />
+        {!scannerOpen && (
+          <Composer
+            value={draft}
+            agents={agents}
+            targetAgent={targetAgent}
+            busy={busy}
+            focusKey={activeId}
+            onChange={setDraft}
+            onTargetAgentChange={setTargetAgent}
+            onSubmit={() => void submitPrompt(draft)}
+            onStop={handleStop}
+          />
+        )}
       </div>
     </div>
   );

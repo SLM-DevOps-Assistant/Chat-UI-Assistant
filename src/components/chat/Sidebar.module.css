@@ -119,6 +119,67 @@
   color: var(--accent);
 }
 
+.toolItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+
+.toolItem:hover {
+  background: var(--sidebar-hover);
+  color: var(--ink);
+}
+
+.toolItemActive {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.toolIcon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.toolItemActive .toolIcon {
+  color: var(--ink);
+}
+
+.toolLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lockIcon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.alertBadge {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
 .searchBox {
   display: flex;
   align-items: center;
@@ -184,15 +245,39 @@
   color: var(--accent);
 }
 
+.section {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.toolsList {
+  padding: 0 10px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chatSection {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-top: 4px;
+}
+
+.chatSearchWrap {
+  padding: 2px 12px 8px;
+}
+
 .projectList {
-  padding: 0 10px 8px;
+  padding: 0 10px 2px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 180px;
+  max-height: 160px;
   overflow-y: auto;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
 }
 
 .emptyProjectBtn {
@@ -231,7 +316,7 @@
 }
 
 .projectIcon {
-  color: var(--accent);
+  color: var(--muted);
   flex-shrink: 0;
 }
 

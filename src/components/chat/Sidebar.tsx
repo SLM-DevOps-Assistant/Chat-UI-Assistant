@@ -9,12 +9,15 @@ import {
   FolderPlusIcon,
   GitHubIcon,
   GitLabIcon,
+  LockIcon,
   LogOutIcon,
   MoonIcon,
   PlusIcon,
   SearchIcon,
+  ShieldIcon,
   SunIcon,
   TrashIcon,
+  WorkflowIcon,
 } from "@/components/icons";
 import styles from "./Sidebar.module.css";
 
@@ -23,6 +26,8 @@ interface SidebarProps {
   activeId: string | null;
   projects: Project[];
   activeProjectId: string | null;
+  scannerActive: boolean;
+  scannerAlertCount: number;
   authMode?: AuthMode;
   githubAuth: GitHubAuthStatus | null;
   gitlabAuth: GitHubAuthStatus | null;
@@ -34,6 +39,7 @@ interface SidebarProps {
   onSelectProject: (projectId: string) => void;
   onNewProject: () => void;
   onDeleteProject: (projectId: string) => void;
+  onOpenScanner: () => void;
   onConnectGitHub: () => void;
   onDisconnectGitHub: () => void;
   onLogout?: () => void;
@@ -49,6 +55,8 @@ export function Sidebar({
   activeId,
   projects,
   activeProjectId,
+  scannerActive,
+  scannerAlertCount,
   authMode = "none",
   githubAuth,
   gitlabAuth,
@@ -60,6 +68,7 @@ export function Sidebar({
   onSelectProject,
   onNewProject,
   onDeleteProject,
+  onOpenScanner,
   onConnectGitHub,
   onDisconnectGitHub,
   onLogout,
@@ -127,40 +136,62 @@ export function Sidebar({
             className={styles.newButton}
           >
             <PlusIcon width={15} height={15} />
-            <span>New review</span>
-          </button>
-
-          {conversations.length >= 4 && (
-            <label className={styles.searchBox}>
-              <SearchIcon width={13} height={13} className={styles.searchIcon} />
-              <input
-                type="search"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-                placeholder="Filter threads…"
-                className={styles.searchInput}
-                aria-label="Filter threads"
-              />
-            </label>
-          )}
-        </div>
-
-        <div className={styles.sectionLabel}>
-          <span>Projects</span>
-          <button
-            type="button"
-            className={styles.sectionActionBtn}
-            onClick={() => {
-              onNewProject();
-              onCloseMobile();
-            }}
-            title="New project"
-            aria-label="New project"
-          >
-            <FolderPlusIcon width={14} height={14} />
+            <span>New chat</span>
           </button>
         </div>
-        <div className={styles.projectList}>
+
+        <section className={styles.section} aria-label="Tools">
+          <div className={styles.sectionLabel}>
+            <span>Tools</span>
+          </div>
+          <div className={styles.toolsList}>
+            <button
+              type="button"
+              onClick={() => {
+                onOpenScanner();
+                onCloseMobile();
+              }}
+              className={cx(styles.toolItem, scannerActive && styles.toolItemActive)}
+            >
+              <ShieldIcon width={14} height={14} className={styles.toolIcon} />
+              <span className={styles.toolLabel}>Security scanner</span>
+              {scannerAlertCount > 0 && (
+                <span className={styles.alertBadge}>{scannerAlertCount}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                /* Coming soon */
+              }}
+              className={styles.toolItem}
+              title="CI/CD Auto Analyser — coming soon"
+            >
+              <WorkflowIcon width={14} height={14} className={styles.toolIcon} />
+              <span className={styles.toolLabel}>CI/CD auto analyser</span>
+              <LockIcon width={13} height={13} className={styles.lockIcon} />
+            </button>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-label="Projects">
+          <div className={styles.sectionLabel}>
+            <span>Projects</span>
+            <button
+              type="button"
+              className={styles.sectionActionBtn}
+              onClick={() => {
+                onNewProject();
+                onCloseMobile();
+              }}
+              title="New project"
+              aria-label="New project"
+            >
+              <FolderPlusIcon width={14} height={14} />
+            </button>
+          </div>
+          <div className={styles.projectList}>
           {projects.length === 0 ? (
             <button
               type="button"
@@ -218,60 +249,79 @@ export function Sidebar({
           )}
         </div>
 
-        <div className={styles.sectionLabel}>
-          <span>Threads</span>
-          {conversations.length > 0 && (
-            <span className={styles.threadCount}>{conversations.length}</span>
-          )}
-        </div>
-        <nav className={styles.list}>
-          {conversations.length === 0 ? (
-            <p className={styles.empty}>
-              No threads yet. Paste a GitHub, GitLab, or Docker Hub prompt to begin.
-            </p>
-          ) : filteredConversations.length === 0 ? (
-            <p className={styles.empty}>No threads match &ldquo;{filter}&rdquo;.</p>
-          ) : (
-            filteredConversations.map((conv) => {
-              const isActive = conv.id === activeId;
-              const projName = conv.projectId ? projectNames.get(conv.projectId) : undefined;
-              return (
-                <div
-                  key={conv.id}
-                  className={cx(styles.item, isActive && styles.active)}
-                >
-                  <button
-                    type="button"
-                    className={styles.itemSelect}
-                    onClick={() => {
-                      onSelect(conv.id);
-                      onCloseMobile();
-                    }}
-                    title={conv.title}
+        </section>
+
+        <section className={styles.chatSection} aria-label="Chat history">
+          <div className={styles.sectionLabel}>
+            <span>Chat history</span>
+            {conversations.length > 0 && (
+              <span className={styles.threadCount}>{conversations.length}</span>
+            )}
+          </div>
+
+          <div className={styles.chatSearchWrap}>
+            <label className={styles.searchBox}>
+              <SearchIcon width={13} height={13} className={styles.searchIcon} />
+              <input
+                type="search"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                placeholder="Search chats…"
+                className={styles.searchInput}
+                aria-label="Search chats"
+              />
+            </label>
+          </div>
+
+          <nav className={styles.list}>
+            {conversations.length === 0 ? (
+              <p className={styles.empty}>
+                No chats yet. Paste a GitHub, GitLab, or Docker Hub prompt to begin.
+              </p>
+            ) : filteredConversations.length === 0 ? (
+              <p className={styles.empty}>No chats match &ldquo;{filter}&rdquo;.</p>
+            ) : (
+              filteredConversations.map((conv) => {
+                const isActive = conv.id === activeId;
+                const projName = conv.projectId ? projectNames.get(conv.projectId) : undefined;
+                return (
+                  <div
+                    key={conv.id}
+                    className={cx(styles.item, isActive && styles.active)}
                   >
-                    <span className={styles.itemTitle}>{conv.title}</span>
-                    <span className={styles.itemTime}>
-                      {projName ? `${projName} · ` : ""}
-                      {formatRelativeTime(conv.updatedAt)}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.itemDelete}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDelete(conv.id);
-                    }}
-                    aria-label={`Delete ${conv.title}`}
-                    title="Delete thread"
-                  >
-                    <TrashIcon width={14} height={14} />
-                  </button>
-                </div>
-              );
-            })
-          )}
-        </nav>
+                    <button
+                      type="button"
+                      className={styles.itemSelect}
+                      onClick={() => {
+                        onSelect(conv.id);
+                        onCloseMobile();
+                      }}
+                      title={conv.title}
+                    >
+                      <span className={styles.itemTitle}>{conv.title}</span>
+                      <span className={styles.itemTime}>
+                        {projName ? `${projName} · ` : ""}
+                        {formatRelativeTime(conv.updatedAt)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.itemDelete}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(conv.id);
+                      }}
+                      aria-label={`Delete ${conv.title}`}
+                      title="Delete chat"
+                    >
+                      <TrashIcon width={14} height={14} />
+                    </button>
+                  </div>
+                );
+              })
+            )}
+          </nav>
+        </section>
 
         <div className={styles.authSection}>
           <div className={styles.authLabel}>Connected Providers</div>

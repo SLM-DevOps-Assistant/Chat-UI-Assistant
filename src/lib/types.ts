@@ -206,3 +206,93 @@ export interface AgentCatalogResponse {
 }
 
 export type GatewayStatus = "loading" | "online" | "offline";
+
+export type TrivyScannerType = "vuln" | "misconfig" | "secret";
+
+export type FindingSeverity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "UNKNOWN";
+
+export interface SecurityFinding {
+  fingerprint?: string;
+  category: string;
+  severity: FindingSeverity | string;
+  rule_id: string;
+  title?: string;
+  description?: string;
+  target?: string;
+  package?: string;
+  installed_version?: string;
+  fixed_version?: string;
+  primary_url?: string;
+  start_line?: number | null;
+  end_line?: number | null;
+}
+
+export interface SecuritySolution {
+  category?: string;
+  severity?: string;
+  target?: string;
+  package?: string;
+  rule_id?: string;
+  action?: string;
+  details?: string;
+}
+
+export interface ScanRunSummary {
+  id: string;
+  repo_id: string;
+  trigger_type: string;
+  status: "queued" | "running" | "completed" | "failed" | string;
+  commit_sha?: string | null;
+  trivy_db_updated_at?: string | null;
+  findings_count: number;
+  new_findings_count: number;
+  fixed_findings_count: number;
+  counts: Record<string, number>;
+  has_report: boolean;
+  error_message?: string | null;
+  created_at?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+}
+
+export interface ScanRunDetail extends ScanRunSummary {
+  findings: SecurityFinding[];
+  new_findings: SecurityFinding[];
+  fixed_findings: SecurityFinding[];
+  report_markdown?: string | null;
+  solutions: SecuritySolution[];
+}
+
+export interface MonitoredRepo {
+  id: string;
+  user_id: string;
+  repo_url: string;
+  branch: string;
+  installation_id?: number | null;
+  enabled: boolean;
+  scan_interval_minutes: number;
+  scanners: TrivyScannerType[];
+  last_commit_sha?: string | null;
+  last_db_updated_at?: string | null;
+  last_status: string;
+  last_error?: string | null;
+  last_scanned_at?: string | null;
+  next_scan_at?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  latest_scan?: ScanRunSummary | null;
+}
+
+export interface MonitoredReposListResponse {
+  enabled: boolean;
+  repositories: MonitoredRepo[];
+}
+
+export interface CreateMonitoredRepoRequest {
+  repo_url: string;
+  branch?: string;
+  enabled?: boolean;
+  scan_interval_minutes?: number;
+  scanners?: TrivyScannerType[];
+  scan_immediately?: boolean;
+}

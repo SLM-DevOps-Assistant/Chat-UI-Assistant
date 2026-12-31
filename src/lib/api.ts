@@ -6,13 +6,18 @@ import type {
   CommitChangesResponse,
   CommitDocRequest,
   CommitDocResponse,
+  CreateMonitoredRepoRequest,
   CreateProjectRequest,
   GitHubAuthStatus,
+  MonitoredRepo,
+  MonitoredReposListResponse,
   OrchestrateRequest,
   OrchestrateResponse,
   Project,
   ProjectFile,
   ProjectsListResponse,
+  ScanRunDetail,
+  ScanRunSummary,
   ThreadsListResponse,
   UpdateProjectRequest,
 } from "./types";
@@ -326,4 +331,92 @@ export async function deleteRemoteProjectFile(
     { method: "DELETE" },
   );
   await parseResponse<{ deleted: boolean }>(res);
+}
+
+export async function fetchMonitoredRepos(
+  userId?: string,
+  signal?: AbortSignal,
+): Promise<MonitoredReposListResponse> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/repos${query}`, { cache: "no-store", signal });
+  return parseResponse<MonitoredReposListResponse>(res);
+}
+
+export async function createMonitoredRepo(
+  payload: CreateMonitoredRepoRequest,
+  userId?: string,
+): Promise<{ repository: MonitoredRepo; queued_scan: ScanRunSummary | null }> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/repos${query}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseResponse<{ repository: MonitoredRepo; queued_scan: ScanRunSummary | null }>(res);
+}
+
+export async function updateMonitoredRepo(
+  repoId: string,
+  payload: { enabled?: boolean; branch?: string; scan_interval_minutes?: number },
+  userId?: string,
+): Promise<MonitoredRepo> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}${query}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await parseResponse<{ repository: MonitoredRepo }>(res);
+  return data.repository;
+}
+
+export async function deleteMonitoredRepo(repoId: string, userId?: string): Promise<void> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}${query}`, {
+    method: "DELETE",
+  });
+  await parseResponse<{ deleted: boolean }>(res);
+}
+
+export async function triggerRepoScan(
+  repoId: string,
+  mode: "queue" | "inline" = "inline",
+  userId?: string,
+): Promise<ScanRunDetail | ScanRunSummary> {
+  const params = new URLSearchParams({ mode });
+  if (userId) params.set("user_id", userId);
+  const res = await fetch(
+    `/api/repos/${encodeURIComponent(repoId)}/scan?${params.toString()}`,
+    { method: "POST" },
+  );
+  const data = await parseResponse<{ scan: ScanRunDetail | ScanRunSummary }>(res);
+  return data.scan;
+}
+
+export async function fetchRepoScans(
+  repoId: string,
+  userId?: string,
+  signal?: AbortSignal,
+): Promise<ScanRunSummary[]> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/repos/${encodeURIComponent(repoId)}/scans${query}`, {
+    cache: "no-store",
+    signal,
+  });
+  const data = await parseResponse<{ scans: ScanRunSummary[] }>(res);
+  return data.scans;
+}
+
+export async function fetchScanDetail(
+  scanId: string,
+  userId?: string,
+  signal?: AbortSignal,
+): Promise<ScanRunDetail> {
+  const query = userId ? `?user_id=${encodeURIComponent(userId)}` : "";
+  const res = await fetch(`/api/scans/${encodeURIComponent(scanId)}${query}`, {
+    cache: "no-store",
+    signal,
+  });
+  const data = await parseResponse<{ scan: ScanRunDetail }>(res);
+  return data.scan;
 }
