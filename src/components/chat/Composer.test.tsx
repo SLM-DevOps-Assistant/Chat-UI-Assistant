@@ -84,10 +84,14 @@ describe("Composer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
     expect(onStop).toHaveBeenCalledTimes(1);
 
-    fireEvent.change(screen.getByLabelText("Target specialist agent"), {
-      target: { value: "devops_agent" },
-    });
+    const trigger = screen.getByRole("button", { name: "Select specialist agent" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("option", { name: /DevOps Agent/i }));
     expect(onTargetAgentChange).toHaveBeenCalledWith("devops_agent");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
   });
 });
 
