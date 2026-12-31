@@ -71,8 +71,8 @@ export function ProjectView({
     defaultBranch.trim() !== (project.defaultBranch ?? "") ||
     instructions.trim() !== project.customInstructions;
 
-  function handleSaveContext(e: FormEvent) {
-    e.preventDefault();
+  function persistChanges() {
+    if (!isDirty) return;
     onUpdateProject(project.id, {
       name: name.trim() || project.name,
       description: description.trim(),
@@ -82,6 +82,38 @@ export function ProjectView({
     });
     setSavedFlag(true);
     window.setTimeout(() => setSavedFlag(false), 1800);
+  }
+
+  // Auto-save edits shortly after typing so attaching a repo works immediately without clicking Save
+  useEffect(() => {
+    if (!isDirty) return;
+    const timer = window.setTimeout(() => {
+      onUpdateProject(project.id, {
+        name: name.trim() || project.name,
+        description: description.trim(),
+        repoUrl: repoUrl.trim() || null,
+        defaultBranch: defaultBranch.trim() || null,
+        customInstructions: instructions.trim(),
+      });
+      setSavedFlag(true);
+      window.setTimeout(() => setSavedFlag(false), 1400);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [
+    isDirty,
+    project.id,
+    project.name,
+    name,
+    description,
+    repoUrl,
+    defaultBranch,
+    instructions,
+    onUpdateProject,
+  ]);
+
+  function handleSaveContext(e: FormEvent) {
+    e.preventDefault();
+    persistChanges();
   }
 
   function handleUploadFiles(e: ChangeEvent<HTMLInputElement>) {

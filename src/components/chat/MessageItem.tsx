@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, commitChanges } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
-import { formatClockTime, humanizeAgent } from "@/lib/utils";
+import { formatClockTime } from "@/lib/utils";
 import { CopyButton } from "@/components/CopyButton";
 import { GitBranchIcon, GitHubIcon, GitLabIcon, RetryIcon } from "@/components/icons";
 import { Markdown } from "@/components/markdown/Markdown";
@@ -119,21 +119,22 @@ export function MessageItem({
     }
   }
 
+  const hasToolCalls = typeof message.toolCalls === "number" && message.toolCalls > 0;
+
   return (
     <article className={styles.assistantRow}>
-      <header className={styles.meta}>
-        <span className={styles.agentBadge} title={message.routingReason || undefined}>
-          <span>{humanizeAgent(message.agent)}</span>
-        </span>
-        {typeof message.toolCalls === "number" && message.toolCalls > 0 && (
-          <span className={styles.toolMeta}>
-            {message.toolCalls} tool {message.toolCalls === 1 ? "call" : "calls"}
-          </span>
-        )}
-        {!message.streaming && (
-          <span className={styles.timestamp}>{formatClockTime(message.createdAt)}</span>
-        )}
-      </header>
+      {(hasToolCalls || !message.streaming) && (
+        <header className={styles.meta}>
+          {hasToolCalls && (
+            <span className={styles.toolMeta}>
+              {message.toolCalls} tool {message.toolCalls === 1 ? "call" : "calls"}
+            </span>
+          )}
+          {!message.streaming && (
+            <span className={styles.timestamp}>{formatClockTime(message.createdAt)}</span>
+          )}
+        </header>
+      )}
 
       {isError ? (
         <div className={styles.errorBox} role="alert">
