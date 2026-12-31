@@ -98,8 +98,14 @@
 }
 
 .newButton:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
+  background: var(--sidebar-hover);
+}
+
+.newButton:active {
   background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
 }
 
 .searchBox {
@@ -185,8 +191,7 @@
 }
 
 .active {
-  background: var(--sidebar-hover);
-  box-shadow: inset 2.5px 0 0 var(--accent);
+  background: var(--surface);
 }
 
 .itemSelect {
@@ -296,8 +301,14 @@
 }
 
 .connectBtn:hover {
-  border-color: var(--accent);
+  border-color: var(--border-strong);
+  background: var(--sidebar-hover);
+}
+
+.connectBtn:active {
   background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
 }
 
 .subtleActionBtn {
@@ -386,31 +397,22 @@
   border-top: 1px solid var(--border);
   display: flex;
   align-items: center;
-  gap: 8px;
   font-size: 12px;
   color: var(--muted);
-}
-
-.statusDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--warning);
-  flex-shrink: 0;
-}
-
-.online {
-  background: var(--success);
-}
-
-.offline {
-  background: var(--danger);
 }
 
 .statusText {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.statusOnline {
+  color: var(--muted);
+}
+
+.statusOffline {
+  color: var(--danger);
 }
 
 @media (max-width: 820px) {

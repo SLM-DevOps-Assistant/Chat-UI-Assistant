@@ -27,6 +27,8 @@ export interface ChatMessage {
   authRequired?: boolean;
   authProvider?: VCSProvider;
   artifacts?: DocumentArtifact[];
+  streaming?: boolean;
+  statusText?: string;
   status?: "error";
 }
 

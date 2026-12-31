@@ -55,6 +55,102 @@ export async function sendChat(
   return parseResponse<OrchestrateResponse>(res);
 }
 
+export interface StreamStatusEvent {
+  stage: string;
+  message: string;
+  agent?: string;
+  tool?: string;
+}
+
+export interface ChatStreamCallbacks {
+  onStatus?: (status: StreamStatusEvent) => void;
+  onDelta?: (chunk: string) => void;
+  onDone?: (response: OrchestrateResponse) => void;
+}
+
+export async function sendChatStream(
+  request: OrchestrateRequest,
+  callbacks: ChatStreamCallbacks,
+  signal?: AbortSignal,
+): Promise<OrchestrateResponse | null> {
+  const res = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify(request),
+    signal,
+  });
+
+  if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null);
+    throw new ApiError(extractErrorMessage(body, res.status), res.status);
+  }
+  if (!res.body) {
+    throw new ApiError("Streaming response body was empty.", 502);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalPayload: OrchestrateResponse | null = null;
+
+  const dispatchBlock = (rawBlock: string) => {
+    const lines = rawBlock.split("\n");
+    let eventName = "message";
+    const dataLines: string[] = [];
+
+    for (const line of lines) {
+      if (line.startsWith("event:")) {
+        eventName = line.slice(6).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice(5).trim());
+      }
+    }
+    if (dataLines.length === 0) return;
+
+    const rawData = dataLines.join("\n");
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawData);
+    } catch {
+      return;
+    }
+
+    if (eventName === "status" && parsed && typeof parsed === "object") {
+      callbacks.onStatus?.(parsed as StreamStatusEvent);
+    } else if (eventName === "delta" && parsed && typeof parsed === "object") {
+      const content = (parsed as { content?: unknown }).content;
+      if (typeof content === "string" && content.length > 0) {
+        callbacks.onDelta?.(content);
+      }
+    } else if (eventName === "done" && parsed && typeof parsed === "object") {
+      finalPayload = parsed as OrchestrateResponse;
+      callbacks.onDone?.(finalPayload);
+    } else if (eventName === "error" && parsed && typeof parsed === "object") {
+      const detail = String((parsed as { detail?: unknown }).detail ?? "Streaming failed.");
+      throw new ApiError(detail, 502);
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+    let sepIndex = buffer.indexOf("\n\n");
+    while (sepIndex !== -1) {
+      const block = buffer.slice(0, sepIndex).trim();
+      buffer = buffer.slice(sepIndex + 2);
+      if (block) dispatchBlock(block);
+      sepIndex = buffer.indexOf("\n\n");
+    }
+  }
+
+  const tail = buffer.trim();
+  if (tail) dispatchBlock(tail);
+
+  return finalPayload;
+}
+
 export async function fetchAgents(signal?: AbortSignal): Promise<AgentInfo[]> {
   const res = await fetch("/api/agents", { cache: "no-store", signal });
   const data = await parseResponse<AgentCatalogResponse>(res);

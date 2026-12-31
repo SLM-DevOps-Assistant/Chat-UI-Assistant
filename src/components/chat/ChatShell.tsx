@@ -5,7 +5,7 @@ import { useAgents } from "@/hooks/useAgents";
 import { useConversations } from "@/hooks/useConversations";
 import { useGitHubAuth } from "@/hooks/useGitHubAuth";
 import { useTheme } from "@/hooks/useTheme";
-import { ApiError, sendChat } from "@/lib/api";
+import { ApiError, sendChatStream } from "@/lib/api";
 import type { ChatMessage, DocumentArtifact } from "@/lib/types";
 import { createId, deriveTitle } from "@/lib/utils";
 import {
@@ -17,7 +17,7 @@ import {
 } from "@/components/icons";
 import { Composer } from "./Composer";
 import { EmptyState } from "./EmptyState";
-import { MessageItem, ThinkingIndicator } from "./MessageItem";
+import { MessageItem } from "./MessageItem";
 import { Sidebar } from "./Sidebar";
 import styles from "./ChatShell.module.css";
 
@@ -63,20 +63,26 @@ export function ChatShell() {
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const stickToBottomRef = useRef(true);
 
   const scrollToBottom = useCallback((behavior: ScrollBehavior = "smooth") => {
     const el = scrollerRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior });
   }, []);
 
+  const lastMessageContentLen = active?.messages[active.messages.length - 1]?.content.length ?? 0;
+
   useEffect(() => {
-    scrollToBottom("smooth");
-  }, [active?.messages.length, busy, scrollToBottom]);
+    if (stickToBottomRef.current) {
+      scrollToBottom(busy ? "auto" : "smooth");
+    }
+  }, [active?.messages.length, lastMessageContentLen, busy, scrollToBottom]);
 
   function handleScroll() {
     const el = scrollerRef.current;
     if (!el) return;
     const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distance < 100;
     setShowScrollBottom(distance > 140);
   }
 
@@ -92,11 +98,22 @@ export function ChatShell() {
         content: prompt,
         createdAt: Date.now(),
       };
+      const assistantId = createId();
+      const placeholderAssistant: ChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        createdAt: Date.now(),
+        agent: targetAgent || undefined,
+        streaming: true,
+        statusText: "Routing request…",
+      };
 
+      stickToBottomRef.current = true;
       updateConversation(threadId, (conv) => ({
         ...conv,
         title: conv.messages.length === 0 ? deriveTitle(prompt) : conv.title,
-        messages: [...conv.messages, userMessage],
+        messages: [...conv.messages, userMessage, placeholderAssistant],
       }));
 
       setDraft("");
@@ -106,38 +123,92 @@ export function ChatShell() {
       abortRef.current = controller;
 
       try {
-        const res = await sendChat(
+        const res = await sendChatStream(
           {
             thread_id: threadId,
             prompt,
             user_id: userId || undefined,
             target_agent: targetAgent || null,
           },
+          {
+            onStatus: (ev) => {
+              updateConversation(threadId, (conv) => ({
+                ...conv,
+                messages: conv.messages.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        statusText: ev.message,
+                        agent: ev.agent ?? m.agent,
+                      }
+                    : m,
+                ),
+              }));
+            },
+            onDelta: (chunk) => {
+              updateConversation(threadId, (conv) => ({
+                ...conv,
+                messages: conv.messages.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        content: m.content + chunk,
+                        statusText: undefined,
+                      }
+                    : m,
+                ),
+              }));
+            },
+          },
           controller.signal,
         );
 
-        const assistantMessage: ChatMessage = {
-          id: createId(),
-          role: "assistant",
-          content: res.response,
-          createdAt: Date.now(),
-          agent: res.selected_agent,
-          routingReason: res.routing_reason,
-          toolCalls: res.tool_calls_made,
-          authRequired: Boolean(res.auth_required),
-          authProvider: res.auth_provider ?? undefined,
-          artifacts: res.artifacts && res.artifacts.length > 0 ? res.artifacts : undefined,
-        };
-
-        updateConversation(threadId, (conv) => ({
-          ...conv,
-          messages: [...conv.messages, assistantMessage],
-        }));
+        if (res) {
+          updateConversation(threadId, (conv) => ({
+            ...conv,
+            messages: conv.messages.map((m) =>
+              m.id === assistantId
+                ? {
+                    ...m,
+                    content: res.response,
+                    agent: res.selected_agent,
+                    routingReason: res.routing_reason,
+                    toolCalls: res.tool_calls_made,
+                    authRequired: Boolean(res.auth_required),
+                    authProvider: res.auth_provider ?? undefined,
+                    artifacts:
+                      res.artifacts && res.artifacts.length > 0 ? res.artifacts : undefined,
+                    streaming: false,
+                    statusText: undefined,
+                  }
+                : m,
+            ),
+          }));
+        } else {
+          updateConversation(threadId, (conv) => ({
+            ...conv,
+            messages: conv.messages.map((m) =>
+              m.id === assistantId ? { ...m, streaming: false, statusText: undefined } : m,
+            ),
+          }));
+        }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError") {
+          updateConversation(threadId, (conv) => ({
+            ...conv,
+            messages: conv.messages
+              .map((m) =>
+                m.id === assistantId ? { ...m, streaming: false, statusText: undefined } : m,
+              )
+              .filter((m) => m.id !== assistantId || m.content.trim().length > 0),
+          }));
           return;
         }
         if (err instanceof ApiError && err.status === 401 && authMode === "github") {
+          updateConversation(threadId, (conv) => ({
+            ...conv,
+            messages: conv.messages.filter((m) => m.id !== assistantId),
+          }));
           handleSessionExpired();
           return;
         }
@@ -146,18 +217,20 @@ export function ChatShell() {
             ? err.message
             : "Unexpected network error while contacting the gateway.";
 
-        const errorMessage: ChatMessage = {
-          id: createId(),
-          role: "assistant",
-          content: detail,
-          createdAt: Date.now(),
-          agent: "fallback",
-          status: "error",
-        };
-
         updateConversation(threadId, (conv) => ({
           ...conv,
-          messages: [...conv.messages, errorMessage],
+          messages: conv.messages.map((m) =>
+            m.id === assistantId
+              ? {
+                  ...m,
+                  content: detail,
+                  agent: "fallback",
+                  status: "error",
+                  streaming: false,
+                  statusText: undefined,
+                }
+              : m,
+          ),
         }));
       } finally {
         abortRef.current = null;
@@ -390,7 +463,6 @@ export function ChatShell() {
                   />
                 );
               })}
-              {busy && <ThinkingIndicator />}
             </div>
           )}
         </div>

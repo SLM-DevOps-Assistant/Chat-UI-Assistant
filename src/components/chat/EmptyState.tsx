@@ -69,7 +69,6 @@ export function EmptyState({
                   title={`${agent.description} (Click to pin route)`}
                   aria-pressed={selected}
                 >
-                  <span className={styles.agentDot} />
                   <span>{agent.display_name}</span>
                 </button>
               );

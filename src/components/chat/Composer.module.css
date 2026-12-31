@@ -8,7 +8,7 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 12px 12px 10px 16px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border-strong);
@@ -48,37 +48,147 @@
 }
 
 .left {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
 }
 
-.routeLabel {
+.pickerTrigger {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--bg);
-  font-size: 12px;
+  color: var(--ink-soft);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    border-color 0.14s,
+    color 0.14s;
+}
+
+.pickerTrigger:hover {
+  background: var(--sidebar-hover);
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.pickerTrigger:active,
+.pickerTriggerOpen {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.pickerPrefix {
+  color: var(--muted);
+  font-weight: 450;
+}
+
+.pickerTriggerOpen .pickerPrefix {
+  color: var(--accent);
+  opacity: 0.78;
+}
+
+.pickerValue {
+  font-weight: 550;
+}
+
+.pickerChevron {
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.pickerChevronOpen {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.pickerMenu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  width: min(340px, calc(100vw - 48px));
+  padding: 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(29 28 26 / 0.12), 0 2px 6px rgb(29 28 26 / 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pickerDivider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border);
+}
+
+.pickerOption {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.pickerOption:hover {
+  background: var(--sidebar);
+}
+
+.pickerOption:active {
+  background: var(--sidebar-hover);
+}
+
+.pickerOptionActive {
+  background: var(--accent-soft);
+}
+
+.pickerOptionActive:hover {
+  background: var(--accent-soft);
+}
+
+.optionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.optionTitle {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+}
+
+.pickerOptionActive .optionTitle {
+  color: var(--accent);
+}
+
+.optionDesc {
+  font-size: 11.75px;
+  line-height: 1.4;
   color: var(--muted);
 }
 
-.routePrefix {
-  font-weight: 500;
-}
-
-.select {
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink-soft);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 550;
-  cursor: pointer;
+.optionCheck {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent);
 }
 
 .right {
@@ -98,12 +208,16 @@
   color: var(--accent-contrast);
   cursor: pointer;
   transition:
-    background-color 0.15s,
-    opacity 0.15s;
+    background-color 0.14s,
+    opacity 0.14s;
 }
 
 .sendButton:hover:not(:disabled) {
   background: var(--accent-hover);
+}
+
+.sendButton:active:not(:disabled) {
+  opacity: 0.86;
 }
 
 .sendButton:disabled {
@@ -124,6 +238,7 @@
   font-size: 12.5px;
   font-weight: 550;
   cursor: pointer;
+  transition: background-color 0.14s;
 }
 
 .stopButton:hover {

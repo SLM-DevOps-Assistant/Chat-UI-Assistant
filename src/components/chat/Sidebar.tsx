@@ -265,12 +265,11 @@ export function Sidebar({
         <div className={styles.footer}>
           <span
             className={cx(
-              styles.statusDot,
-              gatewayStatus === "online" && styles.online,
-              gatewayStatus === "offline" && styles.offline,
+              styles.statusText,
+              gatewayStatus === "online" && styles.statusOnline,
+              gatewayStatus === "offline" && styles.statusOffline,
             )}
-          />
-          <span className={styles.statusText}>
+          >
             {gatewayStatus === "loading" && "Connecting to gateway…"}
             {gatewayStatus === "online" &&
               `Gateway online · ${agentCount} ${agentCount === 1 ? "agent" : "agents"}`}

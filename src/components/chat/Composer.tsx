@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { AgentInfo } from "@/lib/types";
-import { ArrowUpIcon } from "@/components/icons";
+import { cx } from "@/lib/utils";
+import { ArrowUpIcon, CheckIcon, ChevronDownIcon } from "@/components/icons";
 import styles from "./Composer.module.css";
 
 interface ComposerProps {
@@ -17,6 +18,11 @@ interface ComposerProps {
   onStop: () => void;
 }
 
+function summarizeAgent(description: string): string {
+  const firstSentence = description.split(".")[0]?.trim() || description;
+  return firstSentence.length > 74 ? `${firstSentence.slice(0, 73)}…` : firstSentence;
+}
+
 export function Composer({
   value,
   agents,
@@ -29,6 +35,8 @@ export function Composer({
   onStop,
 }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -41,6 +49,24 @@ export function Composer({
     el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
   }, [value]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    function handlePointerDown(e: MouseEvent) {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    }
+    function handleKey(e: globalThis.KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [menuOpen]);
+
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -48,6 +74,8 @@ export function Composer({
     }
   }
 
+  const selectedAgent = agents.find((a) => a.name === targetAgent);
+  const triggerLabel = selectedAgent ? selectedAgent.display_name : "Auto";
   const canSend = !busy && value.trim().length > 0;
 
   return (
@@ -65,23 +93,77 @@ export function Composer({
         />
 
         <div className={styles.toolbar}>
-          <div className={styles.left}>
-            <label className={styles.routeLabel}>
-              <span className={styles.routePrefix}>Route:</span>
-              <select
-                value={targetAgent}
-                onChange={(e) => onTargetAgentChange(e.target.value)}
-                className={styles.select}
-                aria-label="Target specialist agent"
-              >
-                <option value="">Auto (Supervisor)</option>
-                {agents.map((agent) => (
-                  <option key={agent.name} value={agent.name}>
-                    {agent.display_name}
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className={styles.left} ref={pickerRef}>
+            <button
+              type="button"
+              onClick={() => setMenuOpen((o) => !o)}
+              className={cx(styles.pickerTrigger, menuOpen && styles.pickerTriggerOpen)}
+              aria-haspopup="listbox"
+              aria-expanded={menuOpen}
+              aria-label="Select specialist agent"
+            >
+              <span className={styles.pickerPrefix}>Agent</span>
+              <span className={styles.pickerValue}>{triggerLabel}</span>
+              <ChevronDownIcon
+                width={13}
+                height={13}
+                className={cx(styles.pickerChevron, menuOpen && styles.pickerChevronOpen)}
+              />
+            </button>
+
+            {menuOpen && (
+              <div className={styles.pickerMenu} role="listbox" aria-label="Specialist agents">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={targetAgent === ""}
+                  className={cx(styles.pickerOption, targetAgent === "" && styles.pickerOptionActive)}
+                  onClick={() => {
+                    onTargetAgentChange("");
+                    setMenuOpen(false);
+                  }}
+                >
+                  <div className={styles.optionBody}>
+                    <span className={styles.optionTitle}>Auto (Supervisor)</span>
+                    <span className={styles.optionDesc}>
+                      Routes automatically to the right specialist or chains multiple agents
+                    </span>
+                  </div>
+                  {targetAgent === "" && (
+                    <CheckIcon width={14} height={14} className={styles.optionCheck} />
+                  )}
+                </button>
+
+                {agents.length > 0 && <div className={styles.pickerDivider} />}
+
+                {agents.map((agent) => {
+                  const isSelected = targetAgent === agent.name;
+                  return (
+                    <button
+                      key={agent.name}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      className={cx(styles.pickerOption, isSelected && styles.pickerOptionActive)}
+                      onClick={() => {
+                        onTargetAgentChange(agent.name);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <div className={styles.optionBody}>
+                        <span className={styles.optionTitle}>{agent.display_name}</span>
+                        <span className={styles.optionDesc}>
+                          {summarizeAgent(agent.description)}
+                        </span>
+                      </div>
+                      {isSelected && (
+                        <CheckIcon width={14} height={14} className={styles.optionCheck} />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className={styles.right}>
@@ -111,7 +193,7 @@ export function Composer({
       </div>
 
       <p className={styles.caption}>
-        Enter to send · Shift + Enter for new line · Alt + N for new review · GitHub, GitLab &amp; Docker Hub MCP
+        Enter to send · Shift + Enter for new line · Alt + N for new review
       </p>
     </div>
   );

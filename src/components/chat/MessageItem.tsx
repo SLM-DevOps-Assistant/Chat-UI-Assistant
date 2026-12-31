@@ -123,7 +123,6 @@ export function MessageItem({
     <article className={styles.assistantRow}>
       <header className={styles.meta}>
         <span className={styles.agentBadge} title={message.routingReason || undefined}>
-          <span className={styles.agentMarker} />
           <span>{humanizeAgent(message.agent)}</span>
         </span>
         {typeof message.toolCalls === "number" && message.toolCalls > 0 && (
@@ -131,7 +130,9 @@ export function MessageItem({
             {message.toolCalls} tool {message.toolCalls === 1 ? "call" : "calls"}
           </span>
         )}
-        <span className={styles.timestamp}>{formatClockTime(message.createdAt)}</span>
+        {!message.streaming && (
+          <span className={styles.timestamp}>{formatClockTime(message.createdAt)}</span>
+        )}
       </header>
 
       {isError ? (
@@ -146,9 +147,21 @@ export function MessageItem({
         </div>
       ) : (
         <>
-          <div className={styles.body}>
-            <Markdown content={message.content} />
-          </div>
+          {message.streaming && !message.content ? (
+            <ThinkingIndicator statusText={message.statusText} />
+          ) : (
+            <div className={styles.body}>
+              <Markdown content={message.content} />
+              {message.streaming && (
+                <div className={styles.streamFooter}>
+                  <span className={styles.streamCursor} aria-hidden="true" />
+                  {message.statusText && (
+                    <span className={styles.streamHint}>{message.statusText}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {message.artifacts && message.artifacts.length > 0 && (
             <div className={styles.artifacts}>
@@ -308,20 +321,22 @@ export function MessageItem({
             );
           })()}
 
-          <footer className={styles.actions}>
-            <CopyButton text={message.content} label="Copy markdown" />
-            {onRetry && (
-              <button
-                type="button"
-                onClick={onRetry}
-                className={styles.actionBtn}
-                title="Regenerate response"
-              >
-                <RetryIcon width={13} height={13} />
-                <span>Regenerate</span>
-              </button>
-            )}
-          </footer>
+          {!message.streaming && (
+            <footer className={styles.actions}>
+              <CopyButton text={message.content} label="Copy markdown" />
+              {onRetry && (
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  className={styles.actionBtn}
+                  title="Regenerate response"
+                >
+                  <RetryIcon width={13} height={13} />
+                  <span>Regenerate</span>
+                </button>
+              )}
+            </footer>
+          )}
         </>
       )}
     </article>
@@ -335,7 +350,7 @@ const THINKING_STAGES = [
   "Synthesizing structured engineering report…",
 ];
 
-export function ThinkingIndicator() {
+export function ThinkingIndicator({ statusText }: { statusText?: string }) {
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {
@@ -343,12 +358,12 @@ export function ThinkingIndicator() {
     return () => window.clearInterval(id);
   }, []);
 
-  const stage = THINKING_STAGES[Math.min(Math.floor(elapsed / 6), THINKING_STAGES.length - 1)];
+  const fallbackStage =
+    THINKING_STAGES[Math.min(Math.floor(elapsed / 6), THINKING_STAGES.length - 1)];
 
   return (
     <div className={styles.thinkingRow} role="status" aria-live="polite">
-      <span className={styles.pulse} />
-      <span className={styles.thinkingText}>{stage}</span>
+      <span className={styles.thinkingText}>{statusText || fallbackStage}</span>
       <span className={styles.thinkingTimer}>{elapsed}s</span>
     </div>
   );
